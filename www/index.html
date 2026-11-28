@@ -35,7 +35,7 @@ footer{padding:12px;font-size:12px;color:var(--mut);text-align:center}
 <body>
 <header>راصد النصب DZ<small>مؤشرات اشتباه تتطلب تحققاً ميدانياً وقانونياً، وليست أدلة.</small></header>
 <main>
-<section id="t-scan">
+<section id="t-scan" class="hide">
   <div class="card">
     <b>فحص نص أو منشور</b>
     <textarea id="s-text" placeholder="الصق عنوان المنشور ومقتطفه هنا"></textarea>
@@ -45,19 +45,24 @@ footer{padding:12px;font-size:12px;color:var(--mut);text-align:center}
   </div>
   <div id="s-out"></div>
 </section>
-<section id="t-search" class="hide">
+<section id="t-search">
   <div class="card">
-    <b>بحث في فهرس Brave</b>
-    <input id="q-q" placeholder='مثال: site:facebook.com كراء عربون'>
-    <button class="btn" id="q-go">ابحث وحلّل</button>
-    <details><summary class="mut">الإعدادات</summary>
-      <input id="q-key" class="ltr" dir="ltr" type="password" placeholder="Brave API key (يُحفظ على جهازك فقط)" autocomplete="off">
+    <b>فحص شامل تلقائي</b>
+    <p class="mut">يشغّل استعلامات جاهزة تغطي: انتحال بريد الجزائر وعدل ونفطال، كراء وبيع بعربون، تبرعات وهمية، فوركس، تأشيرات، توظيف بالخارج، دراسة وأبحاث، ثم يرتّب الروابط حسب درجة الاشتباه.</p>
+    <button class="btn" id="a-go" style="width:100%;font-size:18px">▶ ابدأ الفحص الشامل</button>
+    <button class="btn sec hide" id="a-stop">إيقاف</button>
+    <label class="mut">العمق:
+      <select id="a-depth"><option value="1">سريع (صفحة لكل استعلام)</option><option value="2">معمّق (صفحتان، ضعف الطلبات)</option></select>
+    </label>
+    <div id="a-prog" class="mut"></div>
+    <details id="a-keybox"><summary class="mut">مفتاح Brave API (مطلوب مرة واحدة)</summary>
+      <input id="q-key" class="ltr" dir="ltr" type="password" placeholder="الصق المفتاح هنا" autocomplete="off">
       <button class="btn sec" id="q-keysave">حفظ المفتاح</button>
-      <p class="mut">المفتاح يُخزَّن غير مشفّر في تخزين التطبيق المحلي. استعمل مفتاحك الشخصي فقط، ولا تشاركه.</p>
+      <p class="mut">يُحفظ على جهازك فقط وغير مشفّر. للحصول عليه: brave.com/search/api ثم أنشئ حساباً وفعّل خطة Search. راجع حدود الاستعمال المجاني في موقعهم.</p>
     </details>
-    <div id="q-msg" class="mut"></div>
   </div>
-  <div id="q-out"></div>
+  <div id="a-sum"></div>
+  <div id="a-out"></div>
 </section>
 <section id="t-log" class="hide">
   <div class="card">
@@ -75,7 +80,7 @@ footer{padding:12px;font-size:12px;color:var(--mut);text-align:center}
 </section>
 </main>
 <footer>تعمل كل المعالجة على جهازك. لا تُرسل أي بيانات إلى خادم سوى استعلام البحث إلى Brave عند طلبه.</footer>
-<nav><button data-t="scan" class="on">فحص</button><button data-t="search">بحث</button><button data-t="log">السجل</button></nav>
+<nav><button data-t="search" class="on">فحص شامل</button><button data-t="scan">فحص نص</button><button data-t="log">السجل</button></nav>
 <script src="ruleset.js"></script>
 <script src="core.js"></script>
 <script>
@@ -90,11 +95,24 @@ const store={
 };
 const loadChain=()=>{try{return JSON.parse(store.get(LS)||"[]")}catch(e){return []}};
 let pending=null;
+const CAT={payment_data:"بيانات دفع",behavioral:"سلوك احتيالي",impersonation:"انتحال جهة",fake_charity:"تبرعات وهمية",emigration_visa_fraud:"نصب تأشيرات/هجرة",fake_recruitment:"توظيف وهمي",influencer_endorsed:"دراسة بالخارج/مؤثرون",crypto_forex:"تداول/فوركس",marketplace_advance:"عربون سلع",fake_rental:"كراء وهمي",academic_fraud:"احتيال أكاديمي",general_suspicious:"مشتبه عام"};
+const QUERIES=[
+ 'site:facebook.com "بريد الجزائر" CCP','site:facebook.com "بريد الجزائر" بطاقة ذهبية','site:facebook.com سكنات عدل تسجيل رابط','site:facebook.com نفطال توظيف رسوم',
+ 'site:facebook.com كراء شقة عربون','site:facebook.com كراء فيلا عربون قبل المعاينة','site:facebook.com بيع سيارة عربون تحويل','site:facebook.com بطاقة رمادية دفعة أولى',
+ 'site:facebook.com تبرع مريض CCP','site:facebook.com عاجل مريض تبرع حساب',
+ 'site:facebook.com فوركس أرباح مضمونة','site:facebook.com منصة تداول أرباح يومية',
+ 'site:facebook.com شنغن عقد عمل مضمون رسوم','site:facebook.com تأشيرة مضمونة رسوم ملف',
+ 'site:facebook.com وظيفة بالخارج رسوم توظيف','site:facebook.com عمل بالخارج واتساب',
+ 'site:facebook.com دراسة بالخارج منحة رسوم','"future gate" دراسة بالخارج','site:facebook.com نشر بحث مجلة مصنفة مقابل',
+ 'site:facebook.com ccp تحويل أرباح مضمونة','site:instagram.com ccp عربون','site:tiktok.com ربح مضمون ccp'];
+const sleep=(ms)=>new Promise((r)=>setTimeout(r,ms)), GAP=()=>window.DZ_GAP??1100;
+document.addEventListener("click",async(e)=>{const u=e.target.dataset&&e.target.dataset.copy;if(!u)return;
+  try{await navigator.clipboard.writeText(u);e.target.textContent="تم النسخ ✓"}catch(x){prompt("انسخ الرابط:",u)}});
 
 /* التبويبات */
 document.querySelectorAll("nav button").forEach((b)=>b.onclick=()=>{
   document.querySelectorAll("nav button").forEach((x)=>x.classList.toggle("on",x===b));
-  ["scan","search","log"].forEach((t)=>$("t-"+t).classList.toggle("hide",t!==b.dataset.t));
+  ["search","scan","log"].forEach((t)=>$("t-"+t).classList.toggle("hide",t!==b.dataset.t));
   if(b.dataset.t==="log")renderLog();
 });
 
@@ -108,11 +126,12 @@ function build(hit,qid,qtext,rank){
 function card(r,i){
   const e=r.extracted||{},ents=[].concat(e.ccp_cle||[],e.phones||[],e.rip_ctx||[]);
   return `<div class="card"><span class="tag ${esc(r.suspicion_level)}">${esc(r.suspicion_level)} · ${r.score}</span>
-  <span class="mut"> ${esc(r.category)}</span><br>
+  <span class="mut"> ${esc(CAT[r.category]||r.category)}</span><br>
   <a href="${href(r.canonical_url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(r.title||r.canonical_url)}</a>
   ${r.reasons.length?"<ul>"+r.reasons.map((x)=>"<li>"+esc(x)+"</li>").join("")+"</ul>":""}
   ${ents.length?`<div class="mut">كيانات: <span class="ltr">${esc(ents.join(" · "))}</span></div>`:""}
-  ${r.review_flags.length?`<div class="flag">⚑ تحتاج مراجعة بشرية: ${esc(r.review_flags.join(" ، "))}</div>`:""}</div>`;
+  ${r.review_flags.length?`<div class="flag">⚑ تحتاج مراجعة بشرية: ${esc(r.review_flags.join(" ، "))}</div>`:""}
+  ${/^https?:/.test(r.canonical_url)?`<button class="btn sec" data-copy="${esc(r.canonical_url)}">نسخ الرابط</button>`:""}</div>`;
 }
 async function save(recs){
   const chain=loadChain();let prev=chain.length?chain[chain.length-1].record_hash:DZ.GENESIS;
@@ -133,28 +152,60 @@ $("s-save").onclick=async()=>{
   pending=null;
 };
 
-/* بحث Brave */
+/* الفحص الشامل عبر Brave */
 $("q-key").value=store.get(KEY)||"";
-$("q-keysave").onclick=()=>{store.set(KEY,$("q-key").value.trim());$("q-msg").textContent="حُفظ المفتاح."};
-$("q-go").onclick=async()=>{
-  const q=$("q-q").value.trim(),key=(store.get(KEY)||"").trim(),m=$("q-msg");
-  if(!q){m.textContent="اكتب استعلاماً.";return}
-  if(!key){m.textContent="أضف مفتاح Brave من الإعدادات.";return}
-  m.textContent="جارٍ البحث…";$("q-out").innerHTML="";
-  try{
-    const u="https://api.search.brave.com/res/v1/web/search?"+new URLSearchParams({q,count:"20",search_lang:"ar"});
-    const res=await fetch(u,{headers:{Accept:"application/json","X-Subscription-Token":key}});
-    if(!res.ok)throw new Error("HTTP "+res.status);
-    const raw=await res.json(),hits=(raw.web&&raw.web.results)||[];
-    const recs=hits.map((w,i)=>build({url:w.url||"",title:w.title||"",snippet:w.description||"",engine:"brave"},"q",q,i+1));
-    recs.sort((a,b)=>b.score-a.score);
-    $("q-out").innerHTML=recs.map(card).join("")||'<div class="card">لا نتائج.</div>';
-    m.textContent=recs.length+" نتيجة. ";
-    if(recs.length){const b=document.createElement("button");b.className="btn";b.textContent="حفظ الكل في السجل";
-      b.onclick=async()=>{b.disabled=true;m.textContent=(await save(recs))?"حُفظت.":"تعذّر الحفظ.";};m.appendChild(b);}
-  }catch(e){
-    m.textContent="فشل البحث: "+e.message+(e instanceof TypeError?" — في المتصفح قد يمنع CORS هذا الطلب؛ يعمل داخل تطبيق Capacitor المثبّت (انظر README).":"");
+$("q-keysave").onclick=()=>{store.set(KEY,$("q-key").value.trim());$("a-prog").textContent="حُفظ المفتاح."};
+if(!store.get(KEY))$("a-keybox").open=true;
+let abort=false;
+async function braveGet(q,key,offset){
+  const params={q,count:"20",search_lang:"ar"};if(offset)params.offset=String(offset);
+  for(let a=0;a<4;a++){
+    const res=await fetch("https://api.search.brave.com/res/v1/web/search?"+new URLSearchParams(params),{headers:{Accept:"application/json","X-Subscription-Token":key}});
+    if(res.status===429){await sleep(2500*(a+1));continue}
+    if(!res.ok){const er=new Error("HTTP "+res.status);er.status=res.status;throw er}
+    return res.json();
   }
+  const er=new Error("HTTP 429 (تجاوز الحد)");er.status=429;throw er;
+}
+$("a-stop").onclick=()=>{abort=true;$("a-stop").disabled=true};
+$("a-go").onclick=async()=>{
+  const key=(store.get(KEY)||"").trim(),prog=$("a-prog");
+  if(!key){prog.textContent="أضف مفتاح Brave أولاً (القسم أدناه).";$("a-keybox").open=true;return}
+  const pages=+$("a-depth").value,total=QUERIES.length*pages,all=new Map();
+  let done=0,failed=0,seen=0,fatal="",lastErr="";abort=false;
+  $("a-go").disabled=true;$("a-stop").disabled=false;$("a-stop").classList.remove("hide");$("a-out").innerHTML="";$("a-sum").innerHTML="";
+  outer:for(const q of QUERIES){
+    for(let p=0;p<pages;p++){
+      if(abort)break outer;
+      prog.textContent=`جارٍ الفحص ${done+1}/${total}: ${q}`;
+      try{
+        const raw=await braveGet(q,key,p),hits=(raw.web&&raw.web.results)||[];
+        hits.forEach((w,i)=>{seen++;
+          const r=build({url:w.url||"",title:w.title||"",snippet:w.description||"",engine:"brave"},"auto",q,p*20+i+1);
+          const c=all.get(r.canonical_url);
+          if(!c)all.set(r.canonical_url,{r,qs:new Set([q])});else{c.qs.add(q);if(r.score>c.r.score)c.r=r}});
+        if(!hits.length)break;
+      }catch(e){
+        if(e.status===401||e.status===403){fatal="المفتاح غير صالح أو غير مفعّل لخدمة Search (HTTP "+e.status+").";break outer}
+        failed++;lastErr=e.message+(e instanceof TypeError?" (فشل الاتصال/CORS)":"");
+      }
+      done++;await sleep(GAP());
+    }
+  }
+  $("a-go").disabled=false;$("a-stop").classList.add("hide");
+  const order={"مرتفع":0,"متوسط":1,"منخفض":2,"مرجعي":3};
+  const list=[...all.values()].map((c)=>Object.assign(c.r,{_q:c.qs.size})).sort((x,y)=>order[x.suspicion_level]-order[y.suspicion_level]||y.score-x.score||y._q-x._q);
+  const cnt=(l)=>list.filter((r)=>r.suspicion_level===l).length,shown=list.filter((r)=>r.suspicion_level==="مرتفع"||r.suspicion_level==="متوسط");
+  if(fatal){prog.textContent="توقف الفحص: "+fatal;}
+  else prog.textContent=(abort?"أُوقف يدوياً. ":"اكتمل. ")+done+"/"+total+" طلب"+(failed?` — فشل ${failed} (آخر خطأ: ${lastErr})`:"")+".";
+  const hi=shown.filter((r)=>r.suspicion_level==="مرتفع");
+  $("a-sum").innerHTML=`<div class="card"><b>الخلاصة</b><br>فُحصت ${seen} نتيجة (${list.length} رابطاً فريداً): مرتفع ${cnt("مرتفع")} · متوسط ${cnt("متوسط")} · منخفض ${cnt("منخفض")} · مرجعي ${cnt("مرجعي")}.
+   <div class="mut">النتائج مؤشرات اشتباه من العنوان والمقتطف فقط، وليست أدلة؛ افتح الصفحة وتحقق بنفسك.</div>
+   ${hi.length?'<button class="btn sec" id="a-copyhi">نسخ روابط «المرتفع»</button>':""}</div>`;
+  if($("a-copyhi"))$("a-copyhi").onclick=async()=>{const t=hi.map((r)=>r.canonical_url).join("\n");try{await navigator.clipboard.writeText(t);$("a-copyhi").textContent="تم النسخ ✓"}catch(x){prompt("انسخ:",t)}};
+  $("a-out").innerHTML=shown.slice(0,60).map(card).join("")||'<div class="card">لا نتائج مشتبه بها في هذه الجولة.</div>';
+  const known=new Set(loadChain().map((r)=>r.canonical_url)),fresh=shown.filter((r)=>!known.has(r.canonical_url));
+  if(fresh.length)await save(fresh);
 };
 
 /* السجل */
@@ -178,7 +229,7 @@ $("l-json").onclick=()=>out("dz-osint.json","application/json",JSON.stringify(lo
 $("l-csv").onclick=()=>out("dz-osint.csv","text/csv",DZ.toCSV(loadChain()));
 $("l-clear").onclick=()=>{if(confirm("سيُحذف السجل من هذا الجهاز نهائياً. هل صدّرته؟")){store.set(LS,"[]");renderLog()}};
 
-if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker"in navigator&&location.protocol.startsWith("http")&&!window.Capacitor)navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
 </script>
 </body>
