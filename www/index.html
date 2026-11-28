@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d3e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<title>راصد النصب DZ</title>
+<style>
+:root{--bg:#f6f7f8;--card:#fff;--tx:#14181b;--mut:#5d6870;--bd:#dde2e6;--pri:#0f3d3e;--hi:#fde2e2;--md:#fff3d6;--lo:#e8f5e9;--rf:#e3f0ff}
+@media(prefers-color-scheme:dark){:root{--bg:#101416;--card:#192024;--tx:#e8edf0;--mut:#98a4ac;--bd:#2b353b;--pri:#4fb3b5;--hi:#4a2424;--md:#4a3d1c;--lo:#1f3a25;--rf:#1d3350}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,Tahoma,Arial,sans-serif;padding:env(safe-area-inset-top) 0 calc(64px + env(safe-area-inset-bottom))}
+header{background:var(--pri);color:#fff;padding:14px 16px;font-weight:700}
+header small{display:block;font-weight:400;opacity:.85;font-size:12px}
+main{padding:12px;max-width:720px;margin:auto}
+nav{position:fixed;bottom:0;inset-inline:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;color:var(--mut);padding:12px 4px;font:inherit;font-size:14px}
+nav button.on{color:var(--pri);font-weight:700;border-top:3px solid var(--pri)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:10px 0}
+textarea,input{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:10px;margin:4px 0}
+textarea{min-height:110px}
+.btn{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:11px 16px;font:inherit;margin:4px 0 4px 6px}
+.btn.sec{background:none;color:var(--pri);border:1px solid var(--pri)}
+.tag{display:inline-block;border-radius:6px;padding:2px 8px;font-weight:700;font-size:14px}
+.مرتفع{background:var(--hi)}.متوسط{background:var(--md)}.منخفض{background:var(--lo)}.مرجعي{background:var(--rf)}
+.mut{color:var(--mut);font-size:13px}.ltr{direction:ltr;unicode-bidi:embed;display:inline-block;word-break:break-all}
+.flag{color:#b45309;font-size:13px}
+a{color:var(--pri);word-break:break-all}ul{margin:6px 0;padding-inline-start:20px}
+footer{padding:12px;font-size:12px;color:var(--mut);text-align:center}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header>راصد النصب DZ<small>مؤشرات اشتباه تتطلب تحققاً ميدانياً وقانونياً، وليست أدلة.</small></header>
+<main>
+<section id="t-scan">
+  <div class="card">
+    <b>فحص نص أو منشور</b>
+    <textarea id="s-text" placeholder="الصق عنوان المنشور ومقتطفه هنا"></textarea>
+    <input id="s-url" class="ltr" dir="ltr" placeholder="الرابط (اختياري) https://…" inputmode="url">
+    <button class="btn" id="s-go">حلّل</button>
+    <button class="btn sec" id="s-save">حفظ في السجل</button>
+  </div>
+  <div id="s-out"></div>
+</section>
+<section id="t-search" class="hide">
+  <div class="card">
+    <b>بحث في فهرس Brave</b>
+    <input id="q-q" placeholder='مثال: site:facebook.com كراء عربون'>
+    <button class="btn" id="q-go">ابحث وحلّل</button>
+    <details><summary class="mut">الإعدادات</summary>
+      <input id="q-key" class="ltr" dir="ltr" type="password" placeholder="Brave API key (يُحفظ على جهازك فقط)" autocomplete="off">
+      <button class="btn sec" id="q-keysave">حفظ المفتاح</button>
+      <p class="mut">المفتاح يُخزَّن غير مشفّر في تخزين التطبيق المحلي. استعمل مفتاحك الشخصي فقط، ولا تشاركه.</p>
+    </details>
+    <div id="q-msg" class="mut"></div>
+  </div>
+  <div id="q-out"></div>
+</section>
+<section id="t-log" class="hide">
+  <div class="card">
+    <b>السجل (<span id="l-n">0</span>)</b>
+    <div>
+      <button class="btn" id="l-ver">تحقق من السلسلة</button>
+      <button class="btn sec" id="l-cl">الشبكات</button>
+      <button class="btn sec" id="l-json">JSON</button>
+      <button class="btn sec" id="l-csv">CSV</button>
+      <button class="btn sec" id="l-clear">مسح</button>
+    </div>
+    <div id="l-msg" class="mut"></div>
+  </div>
+  <div id="l-out"></div>
+</section>
+</main>
+<footer>تعمل كل المعالجة على جهازك. لا تُرسل أي بيانات إلى خادم سوى استعلام البحث إلى Brave عند طلبه.</footer>
+<nav><button data-t="scan" class="on">فحص</button><button data-t="search">بحث</button><button data-t="log">السجل</button></nav>
+<script src="ruleset.js"></script>
+<script src="core.js"></script>
+<script>
+(function(){
+"use strict";
+const RS=DZ_RULESET, $=(i)=>document.getElementById(i), LS="dz.chain", KEY="dz.brave";
+const esc=(s)=>String(s??"").replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const href=(u)=>/^https?:\/\//i.test(u)?esc(u):"#";
+const store={
+  get(k){try{return localStorage.getItem(k)}catch(e){return null}},
+  set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
+};
+const loadChain=()=>{try{return JSON.parse(store.get(LS)||"[]")}catch(e){return []}};
+let pending=null;
+
+/* التبويبات */
+document.querySelectorAll("nav button").forEach((b)=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach((x)=>x.classList.toggle("on",x===b));
+  ["scan","search","log"].forEach((t)=>$("t-"+t).classList.toggle("hide",t!==b.dataset.t));
+  if(b.dataset.t==="log")renderLog();
+});
+
+function build(hit,qid,qtext,rank){
+  hit.canonical_url=/^manual:/.test(hit.url)?hit.url:DZ.canonicalize(hit.url,RS.canonicalization);
+  const r=DZ.analyze(hit,RS);
+  return Object.assign({schema_version:"2.0.0",run_id:"m"+new Date().toISOString().replace(/\D/g,"").slice(0,14),
+    query_id:qid,query_text:qtext,engine:hit.engine||"manual",rank:rank||0,raw_url:hit.url||"",canonical_url:hit.canonical_url,
+    title:hit.title||"",snippet:hit.snippet||""},r,{visibility:{status:"unprobed"},rules_hash:RS._hash,chain_version:"2.0",checked_at:new Date().toISOString()});
+}
+function card(r,i){
+  const e=r.extracted||{},ents=[].concat(e.ccp_cle||[],e.phones||[],e.rip_ctx||[]);
+  return `<div class="card"><span class="tag ${esc(r.suspicion_level)}">${esc(r.suspicion_level)} · ${r.score}</span>
+  <span class="mut"> ${esc(r.category)}</span><br>
+  <a href="${href(r.canonical_url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(r.title||r.canonical_url)}</a>
+  ${r.reasons.length?"<ul>"+r.reasons.map((x)=>"<li>"+esc(x)+"</li>").join("")+"</ul>":""}
+  ${ents.length?`<div class="mut">كيانات: <span class="ltr">${esc(ents.join(" · "))}</span></div>`:""}
+  ${r.review_flags.length?`<div class="flag">⚑ تحتاج مراجعة بشرية: ${esc(r.review_flags.join(" ، "))}</div>`:""}</div>`;
+}
+async function save(recs){
+  const chain=loadChain();let prev=chain.length?chain[chain.length-1].record_hash:DZ.GENESIS;
+  for(const r of recs){const x=await DZ.appendToChain(r,prev);chain.push(x);prev=x.record_hash;}
+  return store.set(LS,JSON.stringify(chain));
+}
+
+/* فحص */
+$("s-go").onclick=()=>{
+  const t=$("s-text").value.trim();if(!t&&!$("s-url").value.trim()){$("s-out").innerHTML='<div class="card">أدخل نصاً أو رابطاً.</div>';return}
+  pending=build({url:$("s-url").value.trim()||"manual:input",title:t.slice(0,200),snippet:t.slice(200),engine:"manual"},"manual",t.slice(0,80),0);
+  $("s-out").innerHTML=card(pending);
+};
+$("s-save").onclick=async()=>{
+  if(!pending){$("s-out").innerHTML='<div class="card">حلّل أولاً.</div>';return}
+  const ok=await save([pending]);
+  $("s-out").insertAdjacentHTML("afterbegin",`<div class="card">${ok?"حُفظ في السجل.":"تعذّر الحفظ (التخزين ممتلئ؟). صدّر السجل ثم امسحه."}</div>`);
+  pending=null;
+};
+
+/* بحث Brave */
+$("q-key").value=store.get(KEY)||"";
+$("q-keysave").onclick=()=>{store.set(KEY,$("q-key").value.trim());$("q-msg").textContent="حُفظ المفتاح."};
+$("q-go").onclick=async()=>{
+  const q=$("q-q").value.trim(),key=(store.get(KEY)||"").trim(),m=$("q-msg");
+  if(!q){m.textContent="اكتب استعلاماً.";return}
+  if(!key){m.textContent="أضف مفتاح Brave من الإعدادات.";return}
+  m.textContent="جارٍ البحث…";$("q-out").innerHTML="";
+  try{
+    const u="https://api.search.brave.com/res/v1/web/search?"+new URLSearchParams({q,count:"20",search_lang:"ar"});
+    const res=await fetch(u,{headers:{Accept:"application/json","X-Subscription-Token":key}});
+    if(!res.ok)throw new Error("HTTP "+res.status);
+    const raw=await res.json(),hits=(raw.web&&raw.web.results)||[];
+    const recs=hits.map((w,i)=>build({url:w.url||"",title:w.title||"",snippet:w.description||"",engine:"brave"},"q",q,i+1));
+    recs.sort((a,b)=>b.score-a.score);
+    $("q-out").innerHTML=recs.map(card).join("")||'<div class="card">لا نتائج.</div>';
+    m.textContent=recs.length+" نتيجة. ";
+    if(recs.length){const b=document.createElement("button");b.className="btn";b.textContent="حفظ الكل في السجل";
+      b.onclick=async()=>{b.disabled=true;m.textContent=(await save(recs))?"حُفظت.":"تعذّر الحفظ.";};m.appendChild(b);}
+  }catch(e){
+    m.textContent="فشل البحث: "+e.message+(e instanceof TypeError?" — في المتصفح قد يمنع CORS هذا الطلب؛ يعمل داخل تطبيق Capacitor المثبّت (انظر README).":"");
+  }
+};
+
+/* السجل */
+function renderLog(){
+  const c=loadChain();$("l-n").textContent=c.length;
+  $("l-out").innerHTML=c.slice().reverse().slice(0,100).map(card).join("")||'<div class="card">السجل فارغ.</div>';
+}
+$("l-ver").onclick=async()=>{const[ok,msg]=await DZ.verifyChain(loadChain());$("l-msg").textContent=(ok?"PASS — ":"FAIL — ")+msg};
+$("l-cl").onclick=()=>{
+  const cl=DZ.buildClusters(loadChain());
+  $("l-out").innerHTML=cl.length?cl.map((c,i)=>`<div class="card"><b>شبكة #${i+1}</b> — ${c.size} صفحات — أعلى درجة ${c.max_score}
+  <div class="mut ltr">${esc(c.entities.map((e)=>e.key+" ×"+e.pages).join(" , "))}</div>
+  <ul>${c.urls.map((u)=>`<li>[${esc(u.level)} ${u.score}] <a href="${href(u.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(u.url)}</a></li>`).join("")}</ul></div>`).join(""):'<div class="card">لا شبكات: لا صفحات تشترك في CCP/RIP/هاتف نفسه.</div>';
+};
+async function out(name,mime,text){
+  const file=new File([text],name,{type:mime});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}catch(e){if(e.name==="AbortError")return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();
+}
+$("l-json").onclick=()=>out("dz-osint.json","application/json",JSON.stringify(loadChain(),null,2));
+$("l-csv").onclick=()=>out("dz-osint.csv","text/csv",DZ.toCSV(loadChain()));
+$("l-clear").onclick=()=>{if(confirm("سيُحذف السجل من هذا الجهاز نهائياً. هل صدّرته؟")){store.set(LS,"[]");renderLog()}};
+
+if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>

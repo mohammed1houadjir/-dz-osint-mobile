@@ -1,0 +1,7 @@
+{
+  "appId": "dz.osint.mobile",
+  "appName": "راصد النصب DZ",
+  "webDir": "www",
+  "server": { "androidScheme": "https", "iosScheme": "https" },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
