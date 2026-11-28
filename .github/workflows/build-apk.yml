@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - name: اختبار التكافؤ
-        run: node test/parity.test.js
+        run: node test/parity.test.js && node test/assess.test.js
       - name: تثبيت Capacitor
         run: npm install
       - name: توليد مشروع أندرويد

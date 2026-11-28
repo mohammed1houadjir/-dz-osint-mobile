@@ -1,9 +1,9 @@
 {
   "name": "dz-scam-osint-mobile",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "scripts": {
-    "test": "node test/parity.test.js",
+    "test": "node test/parity.test.js && node test/assess.test.js",
     "sync": "cap sync",
     "android": "cap add android && cap sync android && cap open android"
   },

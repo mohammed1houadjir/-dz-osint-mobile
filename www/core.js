@@ -4,7 +4,7 @@
   // \w في JS ASCII فقط؛ نحوّله إلى يونيكود ليطابق Python (حيوي للنص العربي)
   const U = (s) => s.replace(/\\W/g, "[^\\p{L}\\p{N}_]").replace(/\\w/g, "[\\p{L}\\p{N}_]");
   const RX = (s, f = "u") => new RegExp(U(s), f);
-  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&");
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&");
 
   /* ---------- التطبيع ---------- */
   const DIAC = /[\u064B-\u0652\u0670\u0640]/g;
@@ -158,6 +158,85 @@
       extracted: extract((hit.title || "") + " " + (hit.snippet || "")) };
   }
 
+
+  /* ---------- العمر الزمني (نص التاريخ كما يعيده محرك البحث) ---------- */
+  const MON = [["جانفي",0],["يناير",0],["janv",0],["jan",0],["فيفري",1],["فبراير",1],["feb",1],["fevr",1],["févr",1],["مارس",2],["mars",2],["mar",2],["افريل",3],["ابريل",3],["apr",3],["avr",3],["ماي",4],["مايو",4],["may",4],["mai",4],["جوان",5],["يونيو",5],["juin",5],["jun",5],["جويليه",6],["يوليو",6],["juil",6],["jul",6],["اوت",7],["اغسطس",7],["aout",7],["août",7],["aug",7],["سبتمبر",8],["sept",8],["sep",8],["اكتوبر",9],["oct",9],["نوفمبر",10],["nov",10],["ديسمبر",11],["déc",11],["dec",11]];
+  const MON_RX = MON.map((m) => m[0]).sort((a, b) => b.length - a.length).join("|");
+  const monIdx = (w) => { for (const [k, v] of MON) if (w.startsWith(k)) return v; return -1; };
+  function ageDays(s, now) {
+    now = now == null ? Date.now() : now;
+    if (!s) return null;
+    const raw = String(s), t = normalize(raw);
+    if (/(^|\s)(اليوم|today|aujourd)/.test(t)) return 0;
+    if (/(امس|yesterday|hier)/.test(t)) return 1;
+    // 1) تاريخ مطلق: يوم + شهر (+سنة) بالعربية/الفرنسية/الإنجليزية
+    let m = t.match(new RegExp("(\\d{1,2})\\s*(" + MON_RX + ")[a-zé\\u0600-\\u06FF.]*,?\\s*(\\d{4})?"))
+      || t.match(new RegExp("(?<![a-z])(" + MON_RX + ")[a-zé.]*\\s*(\\d{1,2}),?\\s*(\\d{4})?"));
+    if (m) {
+      const dayFirst = /^\d/.test(m[1]);
+      const d = +(dayFirst ? m[1] : m[2]), mo = monIdx(dayFirst ? m[2] : m[1]);
+      let y = m[3] ? +m[3] : new Date(now).getUTCFullYear();
+      let ts = Date.UTC(y, mo, d);
+      if (!m[3] && ts > now + 864e5) ts = Date.UTC(y - 1, mo, d);
+      return Math.max(0, (now - ts) / 864e5);
+    }
+    if (/\d{4}-\d{2}-\d{2}/.test(raw)) { const ts = Date.parse(raw); if (!isNaN(ts)) return Math.max(0, (now - ts) / 864e5); }
+    // 2) نسبي: قبل 3 أيام / 3 days ago / il y a 3 jours / يومين
+    const dual = t.match(/(يومين|اسبوعين|شهرين|ساعتين|عامين)/);
+    const UN = [[/دقيق|minute|\bmin\b/, 1 / 1440], [/ثاني|second/, 1 / 86400], [/ساع|hour|heure/, 1 / 24], [/اسبوع|اسابيع|week|semaine/, 7], [/يوم|ايام|day|jour/, 1], [/شهر|اشهر|month|mois/, 30], [/عام|سنه|سنوات|year|\bans?\b/, 365]];
+    const rel = /(قبل|منذ|ago|il y a)/.test(t), num = t.match(/\d+/);
+    for (const [rx, f] of UN)
+      if (rx.test(t)) {
+        if (dual) return 2 * f;
+        if (num) return +num[0] * f;
+        return rel ? f : null;
+      }
+    return null;
+  }
+
+  /* ---------- طبقة التقييم: جزائري + حديث + دفع CCP/بريدي موب + أساليب النصب ---------- */
+  const hitsOf = (tn, roots) => roots.filter((r) => containsRoot(tn, r));
+  function assess(hit, a, P, now) {
+    const tn = normalize(((hit.title || "") + " " + (hit.snippet || "")).trim()), ex = a.extracted;
+    // أ) الصلة بالجزائر
+    const alg = [];
+    if (ex.phones.some((p) => p.startsWith("+213"))) alg.push("هاتف +213");
+    if (ex.ccp_cle.length) alg.push("CCP بصيغة جزائرية");
+    if (ex.rip_ctx.some((r) => r.startsWith("0079999"))) alg.push("RIP بريد الجزائر");
+    for (const [label, roots] of Object.entries(P.algeria)) { const h = hitsOf(tn, roots); if (h.length) alg.push(label + ": " + h[0]); }
+    let host = ""; try { host = new URL(hit.canonical_url || hit.url).hostname; } catch (e) {}
+    if (host.endsWith(".dz")) alg.push("نطاق .dz");
+    const foreign = hitsOf(tn, P.foreign);
+    const algOK = alg.length > 0 && foreign.length <= alg.length;
+    // ب) قناة الدفع
+    const ch = [];
+    if (ex.ccp_cle.length || hitsOf(tn, P.payment.ccp).length) ch.push("ccp");
+    if (hitsOf(tn, P.payment.baridimob).length) ch.push("baridimob");
+    if (ex.rip_ctx.length) ch.push("rip");
+    const others = hitsOf(tn, P.payment.others);
+    // ج) الحداثة
+    const days = ageDays(hit.date, now);
+    const recOK = days == null || days <= P.max_age_days;
+    // د) أساليب الهندسة الاجتماعية
+    const tactics = [];
+    for (const t of P.tactics) { const h = hitsOf(tn, t.roots); if (h.length) tactics.push({ id: t.id, label: t.label, stage: t.stage, w: t.w, hits: h.slice(0, 3) }); }
+    const stages = P.stages.filter((s) => tactics.some((t) => t.stage === s.id) || (s.id === "pay" && ch.length)).map((s) => s.label);
+    const tw = Math.min(70, tactics.reduce((x, t) => x + t.w, 0));
+    const bonus = algOK && ch.length ? 10 : 0;
+    const priority = a.score + tw + bonus;
+    const level = priority >= 100 ? "عالٍ" : priority >= 50 ? "متوسط" : "ضعيف";
+    const why = [];
+    if (a.suspicion_level === "مرجعي") why.push("نطاق رسمي");
+    if (!algOK) why.push(alg.length ? "إشارات أجنبية أكثر من الجزائرية" : "لا صلة واضحة بالجزائر");
+    if (!recOK) why.push("أقدم من " + P.max_age_days + " يوماً");
+    if (!ch.length) why.push("لا ذكر لـ CCP أو بريدي موب");
+    if (!tactics.length) why.push("لا أسلوب نصب/هندسة اجتماعية");
+    else if (priority < 50) why.push("درجة ضعيفة (" + priority + ")");
+    return { ok: why.length === 0, priority, level, algeria: { ok: algOK, signals: alg, foreign },
+      payment: { ok: ch.length > 0, channels: ch, others }, recency: { days, ok: recOK },
+      tactics, stages, excluded: why };
+  }
+
   /* ---------- سلسلة العهدة SHA-256 ---------- */
   const GENESIS = "0".repeat(64);
   function canonJSON(o) {
@@ -228,6 +307,6 @@
     return "\ufeff" + f.join(",") + "\r\n" + rows.join("\r\n");
   }
 
-  const api = { normalize, containsRoot, extract, canonicalize, analyze, kwInTokens, canonJSON, sha256, chainHash, appendToChain, verifyChain, buildClusters, toCSV, GENESIS };
+  const api = { ageDays, assess, normalize, containsRoot, extract, canonicalize, analyze, kwInTokens, canonJSON, sha256, chainHash, appendToChain, verifyChain, buildClusters, toCSV, GENESIS };
   if (typeof module !== "undefined") module.exports = api; else root.DZ = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
