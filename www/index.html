@@ -55,10 +55,12 @@ footer{padding:12px;font-size:12px;color:var(--mut);text-align:center}
       <select id="a-depth"><option value="1">سريع (صفحة لكل استعلام)</option><option value="2">معمّق (صفحتان، ضعف الطلبات)</option></select>
     </label>
     <div id="a-prog" class="mut"></div>
-    <details id="a-keybox"><summary class="mut">مفتاح Brave API (مطلوب مرة واحدة)</summary>
+    <details id="a-keybox"><summary class="mut">مزوّد البحث والمفتاح (مطلوب مرة واحدة)</summary>
+      <select id="q-prov"><option value="serper">Serper — نتائج Google (2,500 استعلام مجاني، بلا بطاقة)</option><option value="tavily">Tavily — 1,000 رصيد شهرياً، بلا بطاقة</option><option value="brave">Brave — مدفوع/بطاقة</option></select>
+      <div id="q-help" class="mut"></div>
       <input id="q-key" class="ltr" dir="ltr" type="password" placeholder="الصق المفتاح هنا" autocomplete="off">
       <button class="btn sec" id="q-keysave">حفظ المفتاح</button>
-      <p class="mut">يُحفظ على جهازك فقط وغير مشفّر. للحصول عليه: brave.com/search/api ثم أنشئ حساباً وفعّل خطة Search. راجع حدود الاستعمال المجاني في موقعهم.</p>
+      <p class="mut">يُحفظ على جهازك فقط وغير مشفّر. تحقق من حدود الخطة المجانية في موقع المزوّد قبل الاعتماد عليها.</p>
     </details>
   </div>
   <div id="a-sum"></div>
@@ -79,7 +81,7 @@ footer{padding:12px;font-size:12px;color:var(--mut);text-align:center}
   <div id="l-out"></div>
 </section>
 </main>
-<footer>تعمل كل المعالجة على جهازك. لا تُرسل أي بيانات إلى خادم سوى استعلام البحث إلى Brave عند طلبه.</footer>
+<footer>تعمل كل المعالجة على جهازك. لا تُرسل أي بيانات إلى خادم سوى استعلامات البحث إلى مزوّد البحث الذي تختاره.</footer>
 <nav><button data-t="search" class="on">فحص شامل</button><button data-t="scan">فحص نص</button><button data-t="log">السجل</button></nav>
 <script src="ruleset.js"></script>
 <script src="core.js"></script>
@@ -152,25 +154,52 @@ $("s-save").onclick=async()=>{
   pending=null;
 };
 
-/* الفحص الشامل عبر Brave */
-$("q-key").value=store.get(KEY)||"";
-$("q-keysave").onclick=()=>{store.set(KEY,$("q-key").value.trim());$("a-prog").textContent="حُفظ المفتاح."};
-if(!store.get(KEY))$("a-keybox").open=true;
+/* الفحص الشامل: مزوّدو بحث رسميون بمفتاح (لا كشط) */
+const PROV={
+ serper:{help:"serper.dev ← Sign up ← انسخ API key من لوحة التحكم. الرصيد المجاني 2,500 استعلام (غالباً مرة واحدة، تأكد عند التسجيل). الفحص الكامل = 22 استعلاماً.",
+  async call(q,key,p){
+   const body={q,hl:"ar",num:10};if(!PROV.serper.noGl)body.gl="dz";if(p)body.page=p+1;
+   const go=(b)=>fetch("https://google.serper.dev/search",{method:"POST",headers:{"X-API-KEY":key,"Content-Type":"application/json"},body:JSON.stringify(b)});
+   let res=await go(body);
+   if(res.status===400){const t=await res.clone().text();if(!/credit/i.test(t)){delete body.gl;PROV.serper.noGl=true;res=await go(body)}}
+   const j=await okJSON(res);return(j.organic||[]).map((w)=>({url:w.link,title:w.title,snippet:w.snippet}));}},
+ tavily:{help:"tavily.com ← Sign up ← انسخ المفتاح (tvly-…). 1,000 رصيد شهرياً بلا بطاقة. لا يدعم صفحة ثانية؛ تغطيته لمنشورات فيسبوك غير مضمونة.",
+  async call(q,key,p){
+   if(p)return[];
+   const m=q.match(/site:(\S+)/),body={query:q.replace(/site:\S+/g,"").trim(),max_results:20,search_depth:"basic"};
+   if(m)body.include_domains=[m[1]];
+   const res=await fetch("https://api.tavily.com/search",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify(body)});
+   const j=await okJSON(res);return(j.results||[]).map((w)=>({url:w.url,title:w.title,snippet:w.content}));}},
+ brave:{help:"brave.com/search/api — لا خطة مجانية مستقلة؛ رصيد شهري صغير مع بطاقة دفع.",
+  async call(q,key,p){
+   const params={q,count:"20",search_lang:"ar"};if(p)params.offset=String(p);
+   const res=await fetch("https://api.search.brave.com/res/v1/web/search?"+new URLSearchParams(params),{headers:{Accept:"application/json","X-Subscription-Token":key}});
+   const j=await okJSON(res);return((j.web&&j.web.results)||[]).map((w)=>({url:w.url,title:w.title,snippet:w.description}));}}
+};
+async function okJSON(res){
+  if(res.ok)return res.json();
+  const t=(await res.text().catch(()=>"")).slice(0,160),er=new Error("HTTP "+res.status+(t?" — "+t:""));er.status=res.status;
+  er.fatal=[401,402,403,432,433].includes(res.status)||(res.status===400&&/credit/i.test(t));throw er;
+}
+const PK="dz.prov",kk=(pv)=>"dz.key."+pv;
+if(!store.get(kk("brave"))&&store.get(KEY))store.set(kk("brave"),store.get(KEY));
+$("q-prov").value=store.get(PK)||"serper";
+const showProv=()=>{const pv=$("q-prov").value;$("q-help").textContent=PROV[pv].help;$("q-key").value=store.get(kk(pv))||""};
+$("q-prov").onchange=()=>{store.set(PK,$("q-prov").value);showProv()};showProv();
+$("q-keysave").onclick=()=>{store.set(PK,$("q-prov").value);store.set(kk($("q-prov").value),$("q-key").value.trim());$("a-prog").textContent="حُفظ المفتاح."};
+if(!store.get(kk($("q-prov").value)))$("a-keybox").open=true;
 let abort=false;
-async function braveGet(q,key,offset){
-  const params={q,count:"20",search_lang:"ar"};if(offset)params.offset=String(offset);
+async function search(q,key,p){
+  const pv=$("q-prov").value;
   for(let a=0;a<4;a++){
-    const res=await fetch("https://api.search.brave.com/res/v1/web/search?"+new URLSearchParams(params),{headers:{Accept:"application/json","X-Subscription-Token":key}});
-    if(res.status===429){await sleep(2500*(a+1));continue}
-    if(!res.ok){const er=new Error("HTTP "+res.status);er.status=res.status;throw er}
-    return res.json();
+    try{return await PROV[pv].call(q,key,p)}
+    catch(e){if(e.status===429&&a<3){await sleep(2500*(a+1));continue}throw e}
   }
-  const er=new Error("HTTP 429 (تجاوز الحد)");er.status=429;throw er;
 }
 $("a-stop").onclick=()=>{abort=true;$("a-stop").disabled=true};
 $("a-go").onclick=async()=>{
-  const key=(store.get(KEY)||"").trim(),prog=$("a-prog");
-  if(!key){prog.textContent="أضف مفتاح Brave أولاً (القسم أدناه).";$("a-keybox").open=true;return}
+  const pv=$("q-prov").value,key=(store.get(kk(pv))||"").trim(),prog=$("a-prog");
+  if(!key){prog.textContent="أضف مفتاح مزوّد البحث أولاً (القسم أدناه).";$("a-keybox").open=true;return}
   const pages=+$("a-depth").value,total=QUERIES.length*pages,all=new Map();
   let done=0,failed=0,seen=0,fatal="",lastErr="";abort=false;
   $("a-go").disabled=true;$("a-stop").disabled=false;$("a-stop").classList.remove("hide");$("a-out").innerHTML="";$("a-sum").innerHTML="";
@@ -179,14 +208,14 @@ $("a-go").onclick=async()=>{
       if(abort)break outer;
       prog.textContent=`جارٍ الفحص ${done+1}/${total}: ${q}`;
       try{
-        const raw=await braveGet(q,key,p),hits=(raw.web&&raw.web.results)||[];
+        const hits=await search(q,key,p);
         hits.forEach((w,i)=>{seen++;
-          const r=build({url:w.url||"",title:w.title||"",snippet:w.description||"",engine:"brave"},"auto",q,p*20+i+1);
+          const r=build({url:w.url||"",title:w.title||"",snippet:w.snippet||"",engine:pv},"auto",q,p*20+i+1);
           const c=all.get(r.canonical_url);
           if(!c)all.set(r.canonical_url,{r,qs:new Set([q])});else{c.qs.add(q);if(r.score>c.r.score)c.r=r}});
         if(!hits.length)break;
       }catch(e){
-        if(e.status===401||e.status===403){fatal="المفتاح غير صالح أو غير مفعّل لخدمة Search (HTTP "+e.status+").";break outer}
+        if(e.fatal){fatal="المفتاح غير صالح أو نفد الرصيد: "+e.message;break outer}
         failed++;lastErr=e.message+(e instanceof TypeError?" (فشل الاتصال/CORS)":"");
       }
       done++;await sleep(GAP());
