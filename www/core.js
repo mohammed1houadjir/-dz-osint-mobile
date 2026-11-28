@@ -208,6 +208,14 @@
     if (host.endsWith(".dz")) alg.push("نطاق .dz");
     const foreign = hitsOf(tn, P.foreign);
     const algOK = alg.length > 0 && foreign.length <= alg.length;
+    // مصدر النشر: منصة نشر معروفة، أو نطاق ينتحل جهة جزائرية؛ غير ذلك = خبر/موقع عادي
+    const hostTokens = host.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    const isOrigin = P.source.origin.some((d) => host === d || host.endsWith("." + d));
+    const isLook = !isOrigin && a.suspicion_level !== "مرجعي" && P.source.lookalike.some((k) => kwInTokens(k, hostTokens));
+    const srcKind = isOrigin ? "منصة نشر" : isLook ? "نطاق منتحل" : "موقع/خبر";
+    // تحذير/توعية: كشف للنصب وليس نصباً
+    const warn = hitsOf(tn, P.awareness), disclaim = hitsOf(tn, P.disclaim);
+    const isWarn = warn.length > 0 && disclaim.length === 0;
     // ب) قناة الدفع
     const ch = [];
     if (ex.ccp_cle.length || hitsOf(tn, P.payment.ccp).length) ch.push("ccp");
@@ -227,13 +235,15 @@
     const level = priority >= 100 ? "عالٍ" : priority >= 50 ? "متوسط" : "ضعيف";
     const why = [];
     if (a.suspicion_level === "مرجعي") why.push("نطاق رسمي");
+    if (!isOrigin && !isLook) why.push("ليس منصة نشر ولا نطاقاً منتحلاً (غالباً خبر أو موقع عادي)");
+    if (isWarn) why.push("تحذير/توعية وليس نصباً (" + warn.slice(0, 2).join("، ") + ")");
     if (!algOK) why.push(alg.length ? "إشارات أجنبية أكثر من الجزائرية" : "لا صلة واضحة بالجزائر");
     if (!recOK) why.push("أقدم من " + P.max_age_days + " يوماً");
     if (!ch.length) why.push("لا ذكر لـ CCP أو بريدي موب");
     if (!tactics.length) why.push("لا أسلوب نصب/هندسة اجتماعية");
     else if (priority < 50) why.push("درجة ضعيفة (" + priority + ")");
     return { ok: why.length === 0, priority, level, algeria: { ok: algOK, signals: alg, foreign },
-      payment: { ok: ch.length > 0, channels: ch, others }, recency: { days, ok: recOK },
+      payment: { ok: ch.length > 0, channels: ch, others }, recency: { days, ok: recOK }, source: { kind: srcKind, host, warn },
       tactics, stages, excluded: why };
   }
 

@@ -132,6 +132,7 @@ function card(r,why){
   ${A.stages.length?`<div class="mut">🧩 الهيكل: ${esc(A.stages.join(" ← "))}</div>`:""}
   <div>${A.tactics.map((t)=>`<span class="chip">${esc(t.label)}</span>`).join("")}</div>
   <div class="mut">💳 ${A.payment.channels.length?esc(A.payment.channels.map((c)=>CH[c]).join(" + ")):"لا قناة CCP/بريدي موب"}${A.payment.others.length?" · قنوات أخرى: "+esc(A.payment.others.join("، ")):""}</div>
+  <div class="mut">📍 المصدر: ${esc(A.source?A.source.kind:"")} ${A.source&&A.source.host?"("+esc(A.source.host)+")":""}</div>
   <div class="mut">🇩🇿 ${A.algeria.signals.length?esc(A.algeria.signals.slice(0,3).join("، ")):"لا صلة واضحة بالجزائر"}</div>
   ${ents.length?`<div class="mut">كيانات: <span class="ltr">${esc(ents.join(" · "))}</span></div>`:""}
   ${why&&A.excluded.length?`<div class="flag">استُبعد: ${esc(A.excluded.join("، "))}</div>`:""}
@@ -241,7 +242,12 @@ $("a-go").onclick=async()=>{
    ${bad.length?`<div class="mut">استُبعد ${bad.length}: ${esc(Object.entries(why).map(([k,v])=>k+" ("+v+")").join("، "))}.</div>`:""}
    <div class="mut">مؤشرات اشتباه من العنوان والمقتطف فقط، وليست أدلة؛ افتح الصفحة وتحقق بنفسك.</div>
    ${hi.length?'<button class="btn sec" id="a-copyhi">نسخ روابط الأولوية العالية</button>':""}
-   ${bad.length?'<button class="btn sec" id="a-showexc">عرض المستبعدة</button>':""}</div>`;
+   ${bad.length?'<button class="btn sec" id="a-showexc">عرض المستبعدة</button>':""}
+   <button class="btn sec" id="a-diag">نسخ تقرير التشخيص</button></div>`;
+  $("a-diag").onclick=async()=>{
+    const row=(r)=>{const A=r.assessment;return [r.canonical_url,"المستوى: "+A.level+" "+A.priority+" | مقبول: "+A.ok,"المصدر: "+A.source.kind,"الجزائر: "+(A.algeria.signals.join("، ")||"لا شيء"),"الدفع: "+(A.payment.channels.join("+")||"لا شيء"),"العمر: "+(A.recency.days==null?"?":Math.round(A.recency.days)+"ي"),"الأساليب: "+(A.tactics.map((t)=>t.id).join(",")||"لا شيء"),"استبعاد: "+(A.excluded.join("؛")||"—"),"العنوان: "+(r.title||"").slice(0,90)].join("\n  ")};
+    const t="تقرير تشخيص "+new Date().toISOString().slice(0,10)+" | مزوّد: "+pv+"\n\n"+good.concat(bad).slice(0,30).map(row).join("\n\n");
+    try{await navigator.clipboard.writeText(t);$("a-diag").textContent="تم النسخ ✓"}catch(x){prompt("انسخ التقرير:",t)}};
   if($("a-copyhi"))$("a-copyhi").onclick=async()=>{const t=hi.map((r)=>r.canonical_url).join("\n");try{await navigator.clipboard.writeText(t);$("a-copyhi").textContent="تم النسخ ✓"}catch(x){prompt("انسخ:",t)}};
   if($("a-showexc"))$("a-showexc").onclick=()=>{$("a-exc").innerHTML=bad.slice(0,40).map((r)=>card(r,true)).join("");$("a-showexc").classList.add("hide")};
   $("a-out").innerHTML=good.slice(0,60).map((r)=>card(r)).join("")||'<div class="card">لا نتائج تستوفي الشروط في هذه الجولة. جرّب «معمّق» أو اعرض المستبعدة لمعرفة السبب.</div>';

@@ -1,24 +1,37 @@
 /* ملف التعريف: نطاق الجزائر + قناة الدفع CCP/بريدي موب + أساليب الهندسة الاجتماعية.
    القوائم مبنية على معرفة عامة بأنماط النصب في الجزائر وغير معايَرة ميدانياً: عدّلها حسب ما تراه فعلياً. */
 globalThis.DZ_PROFILE = (function () {
-  const wilayas = ["ادرار","الشلف","الاغواط","ام البواقي","باتنة","بجايه","بسكره","بشار","البليده","البويره","تمنراست","تبسه","تلمسان","تيارت","تيزي وزو","الجلفه","جيجل","سطيف","سعيده","سكيكده","سيدي بلعباس","عنابه","قالمه","قسنطينه","المديه","مستغانم","المسيله","معسكر","ورقله","وهران","البيض","اليزي","برج بوعريريج","بومرداس","الطارف","تندوف","تيسمسيلت","الوادي","خنشله","سوق اهراس","تيبازه","ميله","عين الدفلى","النعامه","عين تموشنت","غردايه","غليزان","تقرت","جانت","المغير","المنيعه","اولاد جلال","بني عباس","عين صالح","عين قزام","برج باجي مختار","تميمون",
-    "alger","oran","constantine","annaba","setif","batna","blida","bejaia","béjaïa","tizi ouzou","tlemcen","biskra","ouargla","ghardaia","mostaganem","chlef","jijel","skikda","sidi bel abbes","tiaret","msila","djelfa","adrar","laghouat","boumerdes","tipaza","medea","bouira","tebessa","mascara","guelma","relizane","saida","khenchela","mila","souk ahras","el oued","bordj bou arreridj","ain defla","ain temouchent","tamanrasset","tindouf","tissemsilt","el tarf","el bayadh","naama","illizi","bechar"];
+  // أسماء لا تلتبس بكلمات شائعة: تكفي وحدها دليلاً
+  const wilayas = ["وهران","قسنطينه","عنابه","سطيف","باتنه","تلمسان","تيزي وزو","بجايه","بسكره","ورقله","غردايه","مستغانم","الشلف","جيجل","سكيكده","سيدي بلعباس","تيارت","المسيله","الجلفه","الاغواط","بومرداس","تيبازه","البليده","برج بوعريريج","ام البواقي","تبسه","قالمه","سوق اهراس","خنشله","معسكر","غليزان","تمنراست","تندوف","الجزائر العاصمه","عين تموشنت","عين الدفلى","المديه","البويره","تيسمسيلت","وادي سوف",
+    "alger","oran","constantine","annaba","setif","batna","blida","bejaia","tizi ouzou","tlemcen","biskra","ouargla","ghardaia","mostaganem","chlef","jijel","skikda","sidi bel abbes","tiaret","msila","djelfa","laghouat","boumerdes","tipaza","bouira","tebessa","guelma","relizane","khenchela","souk ahras","el oued","bordj bou arreridj","ain defla","ain temouchent","tamanrasset","tindouf","tissemsilt","el tarf","el bayadh","illizi","bechar"];
+  // أسماء تلتبس بكلمات عادية (البيض، الوادي، سعيدة…): لا تُقبل إلا بعد «ولاية»/wilaya
+  const amb = ["البيض","الوادي","سعيده","ميله","النعامه","اليزي","الطارف","المنيعه","ادرار","بشار","تقرت","جانت","المغير","تميمون","اولاد جلال","عين صالح"];
+  const ambFr = ["saida","mila","naama","adrar","medea","mascara","bechar","el bayadh"];
+  const wilayaCtx = amb.map((w) => "ولايه " + w).concat(ambFr.map((w) => "wilaya de " + w), ambFr.map((w) => "wilaya " + w));
   const T = (id, label, stage, w, roots) => ({ id, label, stage, w, roots });
   return {
     max_age_days: 31,
     algeria: {
       "اسم البلد": ["الجزائر","algerie","algérie","algeria","dz","dzd"],
       "عملة/تسعير جزائري": ["دج","دينار جزائري","سنتيم","ملايين سنتيم","مليون سنتيم"],
-      "ولاية/مدينة": wilayas,
-      "جهة جزائرية": ["بريد الجزائر","algerie poste","algérie poste","سكنات عدل","aadl","نفطال","naftal","سونلغاز","sonelgaz","كناس","cnas","كاسنوس","casnos","الضمان الاجتماعي","سوناطراك","sonatrach","اتصالات الجزائر","algerie telecom","موبيليس","mobilis","جازي","djezzy","anem","الوكاله الوطنيه للتشغيل","air algerie","الخطوط الجويه الجزائريه","ouedkniss","وادكنيس"],
+      "ولاية/مدينة": wilayas.concat(wilayaCtx),
+      "جهة جزائرية": ["بريد الجزائر","algerie poste","algérie poste","سكنات عدل","aadl","نفطال","naftal","سونلغاز","sonelgaz","cnas","كاسنوس","casnos","الضمان الاجتماعي","سوناطراك","sonatrach","اتصالات الجزائر","algerie telecom","موبيليس","mobilis","djezzy","anem","الوكاله الوطنيه للتشغيل","air algerie","الخطوط الجويه الجزائريه","ouedkniss","وادكنيس"],
       "قناة دفع جزائرية": ["بريدي موب","بريدي-موب","baridimob","baridi mob","baridi-mob","barid mob"]
     },
-    foreign: ["درهم","dirham","جنيه مصري","egp","دينار تونسي","tnd","dinar tunisien","ريال","المغرب","maroc","مغربي","تونس","tunisie","مصر","egypte","السعوديه","الامارات","الكويت","ليبيا"],
+    foreign: ["الدار البيضاء","الرباط","مراكش","كازابلانكا","casablanca","rabat","marrakech","القاهره","الاسكندريه","cairo","دبي","الرياض","جده","صفاقس","الوادي الجديد","درهم","dirham","جنيه مصري","egp","دينار تونسي","tnd","dinar tunisien","ريال","المغرب","maroc","مغربي","تونس","tunisie","مصر","egypte","السعوديه","الامارات","الكويت","ليبيا"],
     payment: {
       ccp: ["ccp","c.c.p","سي سي بي","حساب بريدي","الحساب البريدي","رقم الحساب البريدي"],
       baridimob: ["بريدي موب","بريدي-موب","baridimob","baridi mob","baridi-mob","barid mob","بريدي مب"],
       others: ["western union","ويسترن يونيون","moneygram","paypal","بايبال","payeer","binance","باينانس","usdt","تيثر","bitcoin","بيتكوين","payoneer","skrill","perfect money","تحويل بنكي","virement bancaire","bna","bea","badr","cpa","cnep","بنك الفلاحه","سوسيتي جنرال","flexy","فليكسي"]
     },
+    // مصدر النشر: منصات يُنشر عليها الاحتيال فعلاً، أو نطاق ينتحل اسم جهة جزائرية. الأخبار/المواقع العادية تُستبعد.
+    source: {
+      origin: ["facebook.com","fb.com","fb.watch","instagram.com","tiktok.com","t.me","telegram.me","x.com","twitter.com","ouedkniss.com","linktr.ee","youtube.com","youtu.be"],
+      lookalike: ["poste","algerieposte","baridi","baridimob","barid","aadl","naftal","sonelgaz","edahabia","dahabia","cnas","casnos"]
+    },
+    // لغة تحذير/توعية/أخبار أمنية: هذه ليست نصباً بل كشف له (تُستبعد وتُعرض في «المستبعدة»)
+    awareness: ["تحذر","حذرت","احذروا","احذر من","تحذير من","نصاب","نصابين","محتال","تعرضت للنصب","ضحيه","ضحايا","بلاغ","فضح","الدرك","الشرطه","مصالح الامن","القبض على","توقيف","شبكه اجراميه","كيف تحمي","نصائح لتفادي","طرق الاحتيال","للتوعيه","توعويه","مكافحه الاحتيال","تفادي الاحتيال","تجنب الاحتيال","عدم الانسياق","بيان توضيحي","تنبيه من"],
+    disclaim: ["لست نصاب","ليس نصاب","لسنا نصابين","لا نصب","بدون نصب","غير نصاب","مش نصاب"],
     stages: [
       { id: "hook", label: "الطُّعم" }, { id: "shift", label: "نقل المحادثة/بناء الثقة" },
       { id: "pressure", label: "الضغط" }, { id: "pay", label: "الدفع (CCP/بريدي موب)" }, { id: "theft", label: "سرقة البيانات" }
@@ -40,11 +53,13 @@ globalThis.DZ_PROFILE = (function () {
     ],
     // استعلامات البحث: مخطط (أسلوب نصب) × (قناة دفع) × آخر شهر × جزائر
     get queries() {
-      const ch = ["ccp", "بريدي موب"], fb = "site:facebook.com ";
+      const anchor = ' (الجزائر OR دج OR "بريدي موب" OR algérie)';   // الصفحة يجب أن تحوي مرساة جزائرية
+      const fb = "site:facebook.com ";
       const schemes = ["كراء شقة عربون", "بيع سيارة هاتف عربون تحويل", "تبرع مريض عملية", "ارباح مضمونة استثمار", "تاشيرة عقد عمل رسوم", "توظيف رسوم ملف", "منحة رابط التسجيل رسوم", "ربحت جائزة رسوم التوصيل", "تجميد الحساب البريدي رابط", "بريد الجزائر بطاقة ذهبية رسوم تفعيل", "سكنات عدل تسجيل رسوم", "دراسة بالخارج منحة رسوم"];
       const q = [];
-      for (const s of schemes) for (const c of ch) q.push(fb + s + " " + c);
-      q.push(fb + "عاجل عربون ccp واتساب", fb + '"رسالة خاصة" ccp ربح', fb + "بدون معاينة عربون ccp", fb + '"رمز التأكيد" بريدي موب', fb + "تحديث تطبيق بريدي موب رابط",
+      for (const s of schemes) { q.push(fb + s + " ccp" + anchor); q.push(fb + s + " بريدي موب"); }
+      q.push(fb + "عاجل عربون ccp واتساب" + anchor, fb + '"رسالة خاصة" ccp ربح' + anchor, fb + "بدون معاينة عربون ccp" + anchor, fb + '"رمز التأكيد" بريدي موب', fb + "تحديث تطبيق بريدي موب رابط apk",
+        "site:instagram.com عربون ccp" + anchor, "site:instagram.com ربح مضمون بريدي موب", "site:tiktok.com ربح مضمون ccp" + anchor, "site:t.me عربون ccp" + anchor,
         "site:ouedkniss.com عربون ccp", "site:ouedkniss.com كراء بريدي موب دفع مسبق");
       return q;
     }
