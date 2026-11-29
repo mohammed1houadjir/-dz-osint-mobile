@@ -262,6 +262,11 @@
     if (paid) add("paid_social", "وصلتَ إليه من إعلان ممول" + (platform ? " على " + platform : ""), 15, "utm_medium=" + med + " | utm_source=" + src + (g("fbclid") ? " | fbclid" : ""));
     if (P.url.cheap_tlds.includes(tld)) add("cheap_tld", "نطاق علوي رخيص كثير الاستعمال في الحملات الاحتيالية (." + tld + ")", 15, host);
     if (/\/[a-z0-9]{2,14}-\d{1,3}\.php$/i.test(u.pathname)) add("campaign_page", "اسم صفحة بنمط صفحات هبوط حملات (رمز-رقم.php)", 12, u.pathname);
+    const toks = host.split(/[^a-z0-9]+/).filter(Boolean);
+    const brand = P.brands.find((b) => toks.some((x) => x.startsWith(b)));
+    if (brand && !P.brand_official.test(host)) add("brand_in_host", "نطاق يحوي اسم علامة عالمية («" + brand + "») وليس نطاقها الرسمي", 20, host);
+    if (/\/index\/(login|user|register|reg)\b/i.test(u.pathname)) add("kit_path", "مسار تسجيل دخول نمطي يشبه قوالب منصات جاهزة", 10, u.pathname);
+    for (const k of ["code", "invite", "invitecode", "ref", "referral", "agent"]) if (/^[a-z0-9]{2,12}$/i.test(g(k)) && !paid) { add("invite_code", "رمز دعوة/وكيل في الرابط (يُنسب التسجيل لمُجنِّد)", 10, k + "=" + g(k)); break; }
     const ids = {};
     for (const [k, lab] of [["utm_campaign", "الحملة"], ["utm_id", "الحملة (utm_id)"], ["utm_term", "المجموعة الإعلانية"], ["utm_content", "الإعلان"]]) { const v = g(k); if (/^\d{15,19}$/.test(v)) ids[lab] = v; }
     // محتوى الصفحة (اختياري)
@@ -285,11 +290,42 @@
       if (text.length > 80 && ratio < 0.03 && !/[éèêàçùô]/i.test(text) && !/^(ar|fr)/i.test(lang)) add("geo_mismatch", "لغة الصفحة لا تخص جمهوراً جزائرياً (لا عربية ولا فرنسية) رغم وصولها عبر إعلان لك", 20, "lang=" + (lang || "؟"));
       if (/(contact (information|us)|submit|leave your|call back|will contact you|سنتصل|اترك (رقمك|بياناتك)|نتصل بك)/i.test(text)) add("lead_form", "نموذج تجميع بيانات التواصل (طُعم لبدء المحادثة)", 10);
       if (/(over|more than|\+)\s*\d{2,}[,\d]*\s*(companies|clients|customers|شركة|عميل)|since\s*(19|20)\d\d|established in\s*(19|20)\d\d|منذ عام\s*(19|20)\d\d/i.test(text)) add("vague_claims", "ادعاءات أرقام/سنوات عامة غير قابلة للتحقق", 8);
+      const tn = normalize(text), ptac = ["easy_money_task", "too_good", "scarcity", "no_commitment", "welcome_bonus", "task_platform"];
+      for (const tt of P.tactics) if (ptac.includes(tt.id)) { const h = hitsOf(tn, tt.roots); if (h.length) add("tx_" + tt.id, tt.label, Math.min(tt.w, 20), h.slice(0, 2).join("، ")); }
+      const gulf = hitsOf(tn, P.gulf);
+      if (gulf.length >= 2) add("gulf_dialect", "لهجة عراقية/خليجية (" + gulf.slice(0, 3).join("، ") + ") في صفحة تدّعي استهداف الجزائر: قالب إقليمي جاهز", 15);
+      const ages = [...new Set([...tn.matchAll(/(\d{2})\s*(?:سنه|عاما|عام)/g)].map((m) => +m[1]).filter((n) => n >= 16 && n <= 70))];
+      if (ages.length >= 2) add("age_conflict", "تناقض في شرط العمر داخل الصفحة (" + ages.join(" ≠ ") + ")", 10);
+      const inc = tn.match(/(\d[\d,.]{2,})\s*[-–—]\s*(\d[\d,.]{2,})\s*(دينار|دج|dzd|دولار|\$)/);
+      if (inc) add("income_range", "وعد بدخل يومي/محدد بلا مؤهل: " + inc[1] + " - " + inc[2] + " " + inc[3], 20);
       page = { chars: text.length, lang, arabic_ratio: +ratio.toFixed(3), direct, via };
     }
     const score = sig.reduce((x, y) => x + y.w, 0);
     const level = score >= 60 ? "مرتفع" : score >= 35 ? "متوسط" : "منخفض";
     return { ok: true, url: u.origin + u.pathname, host, score, level, signals: sig, meta_ids: ids, page, structure_only: !html };
+  }
+
+
+  /* ---------- تحليل سيناريو محادثة (واتساب/تيليغرام) ---------- */
+  const CC = { "1": "أمريكا الشمالية", "44": "بريطانيا", "33": "فرنسا", "212": "المغرب", "216": "تونس", "20": "مصر", "971": "الإمارات", "966": "السعودية", "90": "تركيا", "7": "روسيا/كازاخستان", "86": "الصين", "84": "فيتنام", "62": "إندونيسيا", "63": "الفلبين" };
+  function analyzeScript(text, P) {
+    const tn = normalize(text), tactics = [];
+    for (const t of P.tactics) { const h = hitsOf(tn, t.roots); if (h.length) tactics.push({ id: t.id, label: t.label, stage: t.stage, w: t.w, hits: h.slice(0, 3) }); }
+    const urls = uniq(((text || "").match(R_URL) || []).map((u) => u.replace(/[.,;:)،؛]+$/, "")));
+    const links = urls.map((u) => analyzeUrl(u, P)).filter((x) => x.ok);
+    const phones = uniq((text.match(/\+\d[\d\s().-]{7,16}\d/g) || []).map((x) => x.trim())).map((raw) => {
+      const d = raw.replace(/\D/g, ""), dz = d.startsWith("213"), k = Object.keys(CC).sort((a, b) => b.length - a.length).find((c) => d.startsWith(c));
+      return { raw, dz, country: dz ? "الجزائر" : CC[k] || "+" + d.slice(0, 3) };
+    });
+    const gulf = hitsOf(tn, P.gulf), has = (id) => tactics.some((x) => x.id === id), known = [];
+    if (has("easy_money_task") && (has("task_platform") || has("welcome_bonus") || has("no_commitment")))
+      known.push("نصب «المهام/العمولات»: طُعم ربح سهل ← حساب على منصة وهمية ← مكافأة صغيرة لبناء الثقة ← مطالبات بإيداع لفتح المهام أو سحب الأرباح");
+    if (links.some((l) => l.signals.some((s) => s.id === "brand_in_host"))) known.push("انتحال اسم علامة تجارية عالمية في الرابط");
+    const foreign = phones.filter((p) => !p.dz);
+    const sc = Math.min(80, tactics.reduce((x, y) => x + y.w, 0)) + (foreign.length ? 15 : 0) + (gulf.length >= 2 ? 10 : 0) + Math.round(Math.max(0, ...links.map((l) => l.score)) / 2);
+    const level = sc >= 60 ? "مرتفع" : sc >= 35 ? "متوسط" : "منخفض";
+    const stages = P.stages.filter((s) => tactics.some((t) => t.stage === s.id)).map((s) => s.label);
+    return { score: sc, level, tactics, stages, known, links, phones, dialect: gulf };
   }
 
   /* ---------- سلسلة العهدة SHA-256 ---------- */
@@ -362,6 +398,6 @@
     return "\ufeff" + f.join(",") + "\r\n" + rows.join("\r\n");
   }
 
-  const api = { analyzeUrl, ageDays, assess, normalize, containsRoot, extract, canonicalize, analyze, kwInTokens, canonJSON, sha256, chainHash, appendToChain, verifyChain, buildClusters, toCSV, GENESIS };
+  const api = { analyzeScript, analyzeUrl, ageDays, assess, normalize, containsRoot, extract, canonicalize, analyze, kwInTokens, canonJSON, sha256, chainHash, appendToChain, verifyChain, buildClusters, toCSV, GENESIS };
   if (typeof module !== "undefined") module.exports = api; else root.DZ = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

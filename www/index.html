@@ -48,8 +48,8 @@ footer{padding:12px;font-size:12px;color:var(--mut);text-align:center}
 </section>
 <section id="t-scan" class="hide">
   <div class="card">
-    <b>فحص نص أو منشور</b>
-    <textarea id="s-text" placeholder="الصق عنوان المنشور ومقتطفه هنا"></textarea>
+    <b>فحص نص أو محادثة</b>
+    <textarea id="s-text" placeholder="الصق منشوراً أو محادثة واتساب/تيليغرام هنا (رسائل المحتال فقط)"></textarea>
     <input id="s-url" class="ltr" dir="ltr" placeholder="الرابط (اختياري) https://…" inputmode="url">
     <button class="btn" id="s-go">حلّل</button>
     <button class="btn sec" id="s-save">حفظ في السجل</button>
@@ -95,7 +95,7 @@ footer{padding:12px;font-size:12px;color:var(--mut);text-align:center}
 </section>
 </main>
 <footer>تعمل كل المعالجة على جهازك. لا تُرسل أي بيانات إلى خادم سوى استعلامات البحث إلى مزوّد البحث الذي تختاره.</footer>
-<nav><button data-t="search" class="on">شامل</button><button data-t="url">رابط</button><button data-t="scan">نص</button><button data-t="log">السجل</button></nav>
+<nav><button data-t="search" class="on">شامل</button><button data-t="url">رابط</button><button data-t="scan">نص/محادثة</button><button data-t="log">السجل</button></nav>
 <script src="ruleset.js"></script>
 <script src="profile.js"></script>
 <script src="core.js"></script>
@@ -149,6 +149,15 @@ function card(r,why){
   ${why&&A.excluded.length?`<div class="flag">استُبعد: ${esc(A.excluded.join("، "))}</div>`:""}
   ${/^https?:/.test(r.canonical_url)?`<button class="btn sec" data-copy="${esc(r.canonical_url)}">نسخ الرابط</button>`:""}</div>`;
 }
+function scriptCard(S){
+  return `<div class="card"><b>تحليل السيناريو</b> <span class="tag ${S.level}">${esc(S.level)} · ${S.score}</span>
+  ${S.known.map((k)=>`<div class="flag">⚠ ${esc(k)}</div>`).join("")}
+  ${S.stages.length?`<div class="mut">🧩 الهيكل: ${esc(S.stages.join(" ← "))}</div>`:""}
+  <div>${S.tactics.map((t)=>`<span class="chip">${esc(t.label)}</span>`).join("")}</div>
+  ${S.phones.length?`<div class="mut">📞 ${S.phones.map((p)=>`<span class="ltr">${esc(p.raw)}</span> (${esc(p.country)}${p.dz?"":" — رقم أجنبي لعرض «جزائري»"})`).join("، ")}</div>`:""}
+  ${S.dialect.length>=2?`<div class="mut">🗣 لهجة عراقية/خليجية: ${esc(S.dialect.slice(0,3).join("، "))}</div>`:""}
+  ${S.links.map((l)=>`<div class="mut">🔗 <span class="ltr">${esc(l.host)}</span> — ${esc(l.level)} ${l.score}: ${esc(l.signals.map((x)=>x.label).join("؛ ")||"لا إشارات")}</div>`).join("")}</div>`;
+}
 function cardOld(r,i){
   const e=r.extracted||{},ents=[].concat(e.ccp_cle||[],e.phones||[],e.rip_ctx||[]);
   return `<div class="card"><span class="tag ${esc(r.suspicion_level)}">${esc(r.suspicion_level)} · ${r.score}</span>
@@ -167,7 +176,8 @@ async function save(recs){
 $("s-go").onclick=()=>{
   const t=$("s-text").value.trim();if(!t&&!$("s-url").value.trim()){$("s-out").innerHTML='<div class="card">أدخل نصاً أو رابطاً.</div>';return}
   pending=build({url:$("s-url").value.trim()||"manual:input",title:t.slice(0,200),snippet:t.slice(200),engine:"manual"},"manual",t.slice(0,80),0);
-  $("s-out").innerHTML=card(pending,true);
+  const S=DZ.analyzeScript(t,DZ_PROFILE);
+  $("s-out").innerHTML=scriptCard(S)+card(pending,true);
 };
 $("s-save").onclick=async()=>{
   if(!pending){$("s-out").innerHTML='<div class="card">حلّل أولاً.</div>';return}
