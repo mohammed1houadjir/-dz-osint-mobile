@@ -306,6 +306,15 @@
   }
 
 
+  /* ---------- حسابات الاستلام: محافظ رقمية (TRON/ETH/BTC) ---------- */
+  function extractWallets(text) {
+    const t = text || "", u = (a) => [...new Set(a || [])];
+    const tron = u(t.match(/(?<![A-Za-z0-9])T[1-9A-HJ-NP-Za-km-z]{33}(?![A-Za-z0-9])/g));
+    const eth = u(t.match(/(?<![A-Za-z0-9])0x[a-fA-F0-9]{40}(?![A-Za-z0-9])/g));
+    const btc = /(btc|bitcoin|بيتكوين)/.test(normalize(t)) ? u(t.match(/(?<![A-Za-z0-9])(?:bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})(?![A-Za-z0-9])/g)) : [];
+    return { tron, eth, btc };
+  }
+
   /* ---------- تحليل سيناريو محادثة (واتساب/تيليغرام) ---------- */
   const CC = { "1": "أمريكا الشمالية", "44": "بريطانيا", "33": "فرنسا", "212": "المغرب", "216": "تونس", "20": "مصر", "971": "الإمارات", "966": "السعودية", "90": "تركيا", "7": "روسيا/كازاخستان", "86": "الصين", "84": "فيتنام", "62": "إندونيسيا", "63": "الفلبين" };
   function analyzeScript(text, P) {
@@ -325,7 +334,19 @@
     const sc = Math.min(80, tactics.reduce((x, y) => x + y.w, 0)) + (foreign.length ? 15 : 0) + (gulf.length >= 2 ? 10 : 0) + Math.round(Math.max(0, ...links.map((l) => l.score)) / 2);
     const level = sc >= 60 ? "مرتفع" : sc >= 35 ? "متوسط" : "منخفض";
     const stages = P.stages.filter((s) => tactics.some((t) => t.stage === s.id)).map((s) => s.label);
-    return { score: sc, level, tactics, stages, known, links, phones, dialect: gulf };
+    // مسار الأموال: ما الحسابات التي تستلم؟
+    const ex = extract(text || ""), wal = extractWallets(text), wallets = [].concat(wal.tron, wal.eth, wal.btc);
+    const chan = [];
+    if (ex.ccp_cle.length || hitsOf(tn, P.payment.ccp).length) chan.push("CCP");
+    if (hitsOf(tn, P.payment.baridimob).length) chan.push("بريدي موب");
+    if (ex.rip_ctx.length) chan.push("RIP");
+    if (wallets.length || hitsOf(tn, P.payment.crypto).length) chan.push("عملات رقمية (USDT/…)");
+    const oth = hitsOf(tn, P.payment.others), notes = [];
+    if (ex.ccp_cle.length || ex.rip_ctx.length || chan.includes("بريدي موب"))
+      notes.push("حساب بريدي جزائري مستلِم: في قضايا الأمن المعلنة يكون غالباً حساباً وسيطاً «متواطئاً» تُسحب أمواله ببطاقة الذهبية. بلّغ بريد الجزائر والشرطة برقم الحساب.");
+    if (wallets.length) notes.push("محفظة رقمية: الأموال غالباً تتحول إلى USDT وتغادر الجزائر. تتبّع العنوان في مستكشف الشبكة (TRON: tronscan.org) لترى حجم ما دخل.");
+    if (has("deposit_demand") || has("withdraw_block")) notes.push("هذه مرحلة الاستنزاف: إيداعات لفتح المهام ثم رسوم/ضرائب لحجز السحب. لا تدفع.");
+    return { score: sc, level, tactics, stages, known, links, phones, dialect: gulf, pay: { ccp: ex.ccp_cle, rip: ex.rip_ctx, wallets, channels: chan, others: oth, notes } };
   }
 
   /* ---------- سلسلة العهدة SHA-256 ---------- */
@@ -398,6 +419,6 @@
     return "\ufeff" + f.join(",") + "\r\n" + rows.join("\r\n");
   }
 
-  const api = { analyzeScript, analyzeUrl, ageDays, assess, normalize, containsRoot, extract, canonicalize, analyze, kwInTokens, canonJSON, sha256, chainHash, appendToChain, verifyChain, buildClusters, toCSV, GENESIS };
+  const api = { extractWallets, analyzeScript, analyzeUrl, ageDays, assess, normalize, containsRoot, extract, canonicalize, analyze, kwInTokens, canonJSON, sha256, chainHash, appendToChain, verifyChain, buildClusters, toCSV, GENESIS };
   if (typeof module !== "undefined") module.exports = api; else root.DZ = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

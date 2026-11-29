@@ -156,6 +156,9 @@ function scriptCard(S){
   <div>${S.tactics.map((t)=>`<span class="chip">${esc(t.label)}</span>`).join("")}</div>
   ${S.phones.length?`<div class="mut">📞 ${S.phones.map((p)=>`<span class="ltr">${esc(p.raw)}</span> (${esc(p.country)}${p.dz?"":" — رقم أجنبي لعرض «جزائري»"})`).join("، ")}</div>`:""}
   ${S.dialect.length>=2?`<div class="mut">🗣 لهجة عراقية/خليجية: ${esc(S.dialect.slice(0,3).join("، "))}</div>`:""}
+  ${(S.pay.channels.length||S.pay.wallets.length)?`<div class="mut">💸 <b>مسار الأموال</b>: ${esc(S.pay.channels.join(" + "))}${S.pay.others.length?" · أخرى: "+esc(S.pay.others.join("، ")):""}</div>
+  ${[].concat(S.pay.ccp,S.pay.rip,S.pay.wallets).length?`<div class="mut">حسابات الاستلام: <span class="ltr">${esc([].concat(S.pay.ccp,S.pay.rip,S.pay.wallets).join(" · "))}</span></div>`:""}
+  ${S.pay.notes.map((n)=>`<div class="flag">${esc(n)}</div>`).join("")}`:""}
   ${S.links.map((l)=>`<div class="mut">🔗 <span class="ltr">${esc(l.host)}</span> — ${esc(l.level)} ${l.score}: ${esc(l.signals.map((x)=>x.label).join("؛ ")||"لا إشارات")}</div>`).join("")}</div>`;
 }
 function cardOld(r,i){
