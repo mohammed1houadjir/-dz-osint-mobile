@@ -32,6 +32,12 @@ globalThis.DZ_PROFILE = (function () {
     // لغة تحذير/توعية/أخبار أمنية: هذه ليست نصباً بل كشف له (تُستبعد وتُعرض في «المستبعدة»)
     awareness: ["تحذر","حذرت","احذروا","احذر من","تحذير من","نصاب","نصابين","محتال","تعرضت للنصب","ضحيه","ضحايا","بلاغ","فضح","الدرك","الشرطه","مصالح الامن","القبض على","توقيف","شبكه اجراميه","كيف تحمي","نصائح لتفادي","طرق الاحتيال","للتوعيه","توعويه","مكافحه الاحتيال","تفادي الاحتيال","تجنب الاحتيال","عدم الانسياق","بيان توضيحي","تنبيه من"],
     disclaim: ["لست نصاب","ليس نصاب","لسنا نصابين","لا نصب","بدون نصب","غير نصاب","مش نصاب"],
+    // تحليل الروابط الإعلانية (قمع: إعلان ممول ← صفحة هبوط ← تطبيق مراسلة). قوائم تقريبية من المعرفة العامة، عدّلها.
+    url: {
+      cheap_tlds: ["baby","top","xyz","shop","click","icu","cfd","sbs","cyou","buzz","rest","quest","beauty","hair","makeup","skin","boats","bond","yachts","lol","vip","site","online","live","fun","monster","cam","work","today","life"],
+      messengers: ["line.me","lin.ee","wa.me","api.whatsapp.com","chat.whatsapp.com","whatsapp.com","t.me","telegram.me","telegram.org","m.me","viber.com","signal.me","wechat.com"],
+      shorteners: ["bit.ly","tinyurl.com","cutt.ly","is.gd","rb.gy","shorturl.at","t.co","ow.ly","s.id","tiny.cc"]
+    },
     stages: [
       { id: "hook", label: "الطُّعم" }, { id: "shift", label: "نقل المحادثة/بناء الثقة" },
       { id: "pressure", label: "الضغط" }, { id: "pay", label: "الدفع (CCP/بريدي موب)" }, { id: "theft", label: "سرقة البيانات" }

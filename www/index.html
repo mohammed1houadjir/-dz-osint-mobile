@@ -35,6 +35,17 @@ footer{padding:12px;font-size:12px;color:var(--mut);text-align:center}
 <body>
 <header>راصد النصب DZ<small>مؤشرات اشتباه تتطلب تحققاً ميدانياً وقانونياً، وليست أدلة.</small></header>
 <main>
+<section id="t-url" class="hide">
+  <div class="card">
+    <b>فحص رابط إعلان مشبوه</b>
+    <p class="mut">الصق رابطاً وصلك من إعلان ممول (إنستغرام/فيسبوك). يحلل الهيكل (معاملات الإعلان، النطاق، اسم الصفحة) وإن فعّلت الجلب يحلل محتوى الصفحة (زر التواصل، اللغة، نموذج البيانات).</p>
+    <textarea id="u-in" class="ltr" dir="ltr" placeholder="https://…"></textarea>
+    <label class="mut"><input type="checkbox" id="u-fetch" checked style="width:auto"> جلب الصفحة وتحليل محتواها (يرى الموقع عنوان IP جهازك؛ لا تُنفَّذ سكربتاتها)</label><br>
+    <button class="btn" id="u-go">حلّل الرابط</button>
+    <button class="btn sec" id="u-save">حفظ في السجل</button>
+  </div>
+  <div id="u-out"></div>
+</section>
 <section id="t-scan" class="hide">
   <div class="card">
     <b>فحص نص أو منشور</b>
@@ -84,7 +95,7 @@ footer{padding:12px;font-size:12px;color:var(--mut);text-align:center}
 </section>
 </main>
 <footer>تعمل كل المعالجة على جهازك. لا تُرسل أي بيانات إلى خادم سوى استعلامات البحث إلى مزوّد البحث الذي تختاره.</footer>
-<nav><button data-t="search" class="on">فحص شامل</button><button data-t="scan">فحص نص</button><button data-t="log">السجل</button></nav>
+<nav><button data-t="search" class="on">شامل</button><button data-t="url">رابط</button><button data-t="scan">نص</button><button data-t="log">السجل</button></nav>
 <script src="ruleset.js"></script>
 <script src="profile.js"></script>
 <script src="core.js"></script>
@@ -100,7 +111,7 @@ const store={
 };
 const loadChain=()=>{try{return JSON.parse(store.get(LS)||"[]")}catch(e){return []}};
 let pending=null;
-const CAT={payment_data:"بيانات دفع",behavioral:"سلوك احتيالي",impersonation:"انتحال جهة",fake_charity:"تبرعات وهمية",emigration_visa_fraud:"نصب تأشيرات/هجرة",fake_recruitment:"توظيف وهمي",influencer_endorsed:"دراسة بالخارج/مؤثرون",crypto_forex:"تداول/فوركس",marketplace_advance:"عربون سلع",fake_rental:"كراء وهمي",academic_fraud:"احتيال أكاديمي",general_suspicious:"مشتبه عام"};
+const CAT={ad_funnel:"قمع إعلاني ممول",payment_data:"بيانات دفع",behavioral:"سلوك احتيالي",impersonation:"انتحال جهة",fake_charity:"تبرعات وهمية",emigration_visa_fraud:"نصب تأشيرات/هجرة",fake_recruitment:"توظيف وهمي",influencer_endorsed:"دراسة بالخارج/مؤثرون",crypto_forex:"تداول/فوركس",marketplace_advance:"عربون سلع",fake_rental:"كراء وهمي",academic_fraud:"احتيال أكاديمي",general_suspicious:"مشتبه عام"};
 const QUERIES=DZ_PROFILE.queries;
 const sleep=(ms)=>new Promise((r)=>setTimeout(r,ms)), GAP=()=>window.DZ_GAP??1100;
 document.addEventListener("click",async(e)=>{const u=e.target.dataset&&e.target.dataset.copy;if(!u)return;
@@ -109,7 +120,7 @@ document.addEventListener("click",async(e)=>{const u=e.target.dataset&&e.target.
 /* التبويبات */
 document.querySelectorAll("nav button").forEach((b)=>b.onclick=()=>{
   document.querySelectorAll("nav button").forEach((x)=>x.classList.toggle("on",x===b));
-  ["search","scan","log"].forEach((t)=>$("t-"+t).classList.toggle("hide",t!==b.dataset.t));
+  ["search","url","scan","log"].forEach((t)=>$("t-"+t).classList.toggle("hide",t!==b.dataset.t));
   if(b.dataset.t==="log")renderLog();
 });
 
@@ -163,6 +174,44 @@ $("s-save").onclick=async()=>{
   const ok=await save([pending]);
   $("s-out").insertAdjacentHTML("afterbegin",`<div class="card">${ok?"حُفظ في السجل.":"تعذّر الحفظ (التخزين ممتلئ؟). صدّر السجل ثم امسحه."}</div>`);
   pending=null;
+};
+
+/* فحص رابط إعلاني */
+let urlRec=null;
+$("u-go").onclick=async()=>{
+  const raw=$("u-in").value.trim(),out=$("u-out");urlRec=null;
+  if(!raw){out.innerHTML='<div class="card">الصق رابطاً.</div>';return}
+  let html="",note="";
+  if($("u-fetch").checked){
+    out.innerHTML='<div class="card">جارٍ جلب الصفحة…</div>';
+    try{
+      const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);
+      const res=await fetch(raw,{signal:ac.signal,headers:{Accept:"text/html"}});clearTimeout(tm);
+      html=(await res.text()).slice(0,300000);
+      if(res.url&&res.url!==raw&&new URL(res.url).hostname!==new URL(raw).hostname)note="تمت إعادة التوجيه إلى: "+res.url;
+    }catch(e){note="تعذّر جلب الصفحة ("+(e.name==="AbortError"?"انتهت المهلة":e.message)+")؛ التحليل على الهيكل فقط."+(e instanceof TypeError?" في المتصفح يمنع CORS الجلب؛ يعمل داخل التطبيق المثبّت.":"")}
+  }
+  const r=DZ.analyzeUrl(raw,DZ_PROFILE,html);
+  if(!r.ok){out.innerHTML='<div class="card">'+esc(r.error)+'</div>';return}
+  const hostWord=r.host.replace(/^www\./,"").split(".")[0];
+  const adLib="https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=DZ&search_type=keyword_unordered&q=";
+  urlRec={schema_version:"2.4.0",run_id:"m"+new Date().toISOString().replace(/\D/g,"").slice(0,14),query_id:"url",query_text:raw.slice(0,80),engine:"manual",rank:0,raw_url:raw.slice(0,2000),canonical_url:r.url,
+    title:"رابط إعلاني: "+r.host,snippet:"",category:"ad_funnel",suspicion_level:r.level,score:r.score,family_scores:{},matched_signals:r.signals.map((x)=>x.id),reasons:r.signals.map((x)=>x.label+(x.detail?" — "+x.detail:"")),
+    negative_signals:[],review_flags:r.structure_only?["structure_only"]:[],extracted:{ccp_cle:[],rip_ctx:[],phones:[],urls:[]},ad_ids:r.meta_ids,visibility:{status:"unprobed"},rules_hash:RS._hash,chain_version:"2.0",checked_at:new Date().toISOString()};
+  const ids=Object.entries(r.meta_ids);
+  out.innerHTML=`<div class="card"><span class="tag ${r.level}">${esc(r.level)} · ${r.score}</span> <span class="mut">${r.structure_only?"تحليل الهيكل فقط":"الهيكل + محتوى الصفحة"}</span><br>
+   <span class="ltr">${esc(r.host)}</span>
+   <ul>${r.signals.map((x)=>`<li>${esc(x.label)} <span class="mut">(+${x.w})</span>${x.detail?`<div class="mut ltr">${esc(x.detail)}</div>`:""}</li>`).join("")||"<li>لا إشارات اشتباه في الهيكل.</li>"}</ul>
+   ${note?`<div class="flag">${esc(note)}</div>`:""}
+   ${r.structure_only&&r.level!=="مرتفع"?'<div class="mut">الهيكل وحده لا يكفي للجزم؛ فعّل الجلب لتحليل المحتوى. ملاحظة: بعض المواقع تعرض صفحة بريئة للزوار غير المستهدفين (تمويه).</div>':""}
+   ${ids.length?`<div class="mut">معرّفات الإعلان للإبلاغ:<br><span class="ltr">${esc(ids.map(([k,v])=>k+": "+v).join(" | "))}</span></div>`:""}
+   <div class="mut">للتبليغ: على الإعلان في إنستغرام اضغط ⋯ ثم «الإبلاغ عن الإعلان» واختر احتيال. وللنطاق: safebrowsing.google.com/safebrowsing/report_phish/</div>
+   <a class="btn sec" style="display:inline-block;text-decoration:none" href="${adLib}${encodeURIComponent(hostWord)}" target="_blank" rel="noopener noreferrer">بحث في مكتبة إعلانات ميتا (الجزائر)</a></div>`;
+};
+$("u-save").onclick=async()=>{
+  if(!urlRec){$("u-out").insertAdjacentHTML("afterbegin",'<div class="card">حلّل أولاً.</div>');return}
+  const ok=await save([urlRec]);urlRec=null;
+  $("u-out").insertAdjacentHTML("afterbegin",`<div class="card">${ok?"حُفظ في السجل.":"تعذّر الحفظ."}</div>`);
 };
 
 /* الفحص الشامل: مزوّدو بحث رسميون بمفتاح (لا كشط) */

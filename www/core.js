@@ -247,6 +247,51 @@
       tactics, stages, excluded: why };
   }
 
+
+  /* ---------- تحليل رابط إعلاني (هيكل الرابط + محتوى الصفحة إن توفر) ---------- */
+  const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase(); } catch (e) { return ""; } };
+  const inList = (h, list) => list.some((d) => h === d || h.endsWith("." + d));
+  const ARABIC = /[\u0600-\u06FF]/g;
+  function analyzeUrl(raw, P, html) {
+    const sig = [], add = (id, label, w, detail) => sig.push({ id, label, w, detail: detail || "" });
+    let u; try { u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : "https://" + raw); } catch (e) { return { ok: false, error: "رابط غير صالح" }; }
+    const host = u.hostname.toLowerCase(), tld = host.split(".").pop(), q = u.searchParams, g = (k) => (q.get(k) || "");
+    const src = g("utm_source").toLowerCase(), med = g("utm_medium").toLowerCase();
+    const paid = /^(paid|cpc|paid_social|paidsocial|ppc)$/.test(med) || (g("fbclid") && /^(ig|fb|facebook|instagram)$/.test(src));
+    const platform = /^(ig|instagram)$/.test(src) ? "إنستغرام" : /^(fb|facebook)$/.test(src) ? "فيسبوك" : "";
+    if (paid) add("paid_social", "وصلتَ إليه من إعلان ممول" + (platform ? " على " + platform : ""), 15, "utm_medium=" + med + " | utm_source=" + src + (g("fbclid") ? " | fbclid" : ""));
+    if (P.url.cheap_tlds.includes(tld)) add("cheap_tld", "نطاق علوي رخيص كثير الاستعمال في الحملات الاحتيالية (." + tld + ")", 15, host);
+    if (/\/[a-z0-9]{2,14}-\d{1,3}\.php$/i.test(u.pathname)) add("campaign_page", "اسم صفحة بنمط صفحات هبوط حملات (رمز-رقم.php)", 12, u.pathname);
+    const ids = {};
+    for (const [k, lab] of [["utm_campaign", "الحملة"], ["utm_id", "الحملة (utm_id)"], ["utm_term", "المجموعة الإعلانية"], ["utm_content", "الإعلان"]]) { const v = g(k); if (/^\d{15,19}$/.test(v)) ids[lab] = v; }
+    // محتوى الصفحة (اختياري)
+    let page = null;
+    if (html) {
+      const text = html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+      const lang = (html.match(/<html[^>]*\blang=["']?([a-zA-Z-]+)/i) || [])[1] || "";
+      const arab = (text.match(ARABIC) || []).length, ratio = text.length ? arab / text.length : 0;
+      const anchors = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].map((m) => ({ href: m[1], inner: m[2] }));
+      const msgWords = /(line|whatsapp|telegram|messenger|viber|واتساب|تلغرام|تيليجرام)/i;
+      let direct = 0, via = [];
+      for (const a of anchors) {
+        const h = hostOf(a.href);
+        if (!h) continue;
+        if (inList(h, P.url.messengers)) direct++;
+        else if (h !== host && (inList(h, P.url.shorteners) || msgWords.test(a.inner) || /^url\d*\./.test(h))) via.push(h);
+      }
+      if (direct) add("messenger_cta", "زر تواصل مباشر عبر تطبيق مراسلة بدل قنوات رسمية", 25);
+      if (via.length) add("redirect_cta", "زر التواصل يمرّ عبر نطاق اختصار/توجيه خارجي", 15, via[0]);
+      if (!direct && via.length && msgWords.test(html)) add("messenger_cta", "الصفحة تدفعك إلى تطبيق مراسلة (Line/WhatsApp/Telegram)", 25);
+      if (text.length > 80 && ratio < 0.03 && !/[éèêàçùô]/i.test(text) && !/^(ar|fr)/i.test(lang)) add("geo_mismatch", "لغة الصفحة لا تخص جمهوراً جزائرياً (لا عربية ولا فرنسية) رغم وصولها عبر إعلان لك", 20, "lang=" + (lang || "؟"));
+      if (/(contact (information|us)|submit|leave your|call back|will contact you|سنتصل|اترك (رقمك|بياناتك)|نتصل بك)/i.test(text)) add("lead_form", "نموذج تجميع بيانات التواصل (طُعم لبدء المحادثة)", 10);
+      if (/(over|more than|\+)\s*\d{2,}[,\d]*\s*(companies|clients|customers|شركة|عميل)|since\s*(19|20)\d\d|established in\s*(19|20)\d\d|منذ عام\s*(19|20)\d\d/i.test(text)) add("vague_claims", "ادعاءات أرقام/سنوات عامة غير قابلة للتحقق", 8);
+      page = { chars: text.length, lang, arabic_ratio: +ratio.toFixed(3), direct, via };
+    }
+    const score = sig.reduce((x, y) => x + y.w, 0);
+    const level = score >= 60 ? "مرتفع" : score >= 35 ? "متوسط" : "منخفض";
+    return { ok: true, url: u.origin + u.pathname, host, score, level, signals: sig, meta_ids: ids, page, structure_only: !html };
+  }
+
   /* ---------- سلسلة العهدة SHA-256 ---------- */
   const GENESIS = "0".repeat(64);
   function canonJSON(o) {
@@ -317,6 +362,6 @@
     return "\ufeff" + f.join(",") + "\r\n" + rows.join("\r\n");
   }
 
-  const api = { ageDays, assess, normalize, containsRoot, extract, canonicalize, analyze, kwInTokens, canonJSON, sha256, chainHash, appendToChain, verifyChain, buildClusters, toCSV, GENESIS };
+  const api = { analyzeUrl, ageDays, assess, normalize, containsRoot, extract, canonicalize, analyze, kwInTokens, canonJSON, sha256, chainHash, appendToChain, verifyChain, buildClusters, toCSV, GENESIS };
   if (typeof module !== "undefined") module.exports = api; else root.DZ = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
