@@ -32,6 +32,9 @@ console.log("مرحلة الدفع:", PY.score, PY.level, PY.pay.channels.join("
 chk("يلتقط حساب CCP المستلِم والمحفظة الرقمية", PY.pay.ccp.length === 1 && PY.pay.wallets.length === 1);
 chk("يرصد الطلب بالإيداع وحجز السحب", PY.tactics.some((t) => t.id === "deposit_demand") && PY.tactics.some((t) => t.id === "withdraw_block"));
 chk("يشرح مسار الأموال (بريدي + محفظة)", PY.pay.notes.length >= 3);
+const APKT = D.analyzeScript("عاجل: حدّث بريدي موب الآن من الرابط https://baridimob-update.xyz/BaridiMob.apk وإلا سيُجمَّد حسابك. أدخل رمز التأكيد.", P);
+console.log("تصيّد تحديث APK:", APKT.score, APKT.level);
+chk("يتعرف على تصيّد «تحديث التطبيق»", APKT.known.some((k) => k.includes("تحديث")) && APKT.level === "مرتفع");
 const OK = D.analyzeScript("مرحبا، موعد الاجتماع غداً الساعة العاشرة في مقر الشركة بوهران. أرسل لي السيرة الذاتية من فضلك.", P);
 chk("محادثة عادية لا ترتفع", OK.level === "منخفض");
 console.log(bad ? "FAIL " + bad : "ALL PASS"); process.exit(bad ? 1 : 0);

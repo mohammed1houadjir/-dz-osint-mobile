@@ -1,5 +1,5 @@
 /* يخزّن واجهة التطبيق للعمل دون إنترنت. طلبات Brave لا تُخزَّن أبداً. */
-const V = "dz-osint-v2.7.0";
+const V = "dz-osint-v2.8.0";
 const SHELL = ["./", "index.html", "core.js", "profile.js", "ruleset.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

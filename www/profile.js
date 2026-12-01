@@ -44,6 +44,17 @@ globalThis.DZ_PROFILE = (function () {
     // علامات تجارية عالمية تُنتحل في أسماء النطاقات (نطاقها الرسمي مستثنى)
     brands: ["mercado","shein","temu","aliexpress","tiktok","amazon","whatsapp","binance","alibaba"],
     brand_official: /(^|\.)(mercadolibre|mercadolivre|mercadopago|shein|temu|aliexpress|tiktok|amazon|whatsapp|binance|alibaba)\.[a-z.]+$/,
+    // نطاقات جهات جزائرية رسمية: بريد الجزائر موثّق بالبحث (poste.dz وفروعه eccp وbaridinet)؛ البقية من المعرفة العامة فتحقّق منها.
+    official: [
+      { name: "بريد الجزائر", domains: ["poste.dz"], keywords: ["poste", "algerieposte", "baridi", "baridimob", "baridinet", "eccp", "edahabia", "dahabia"] },
+      { name: "عدل", domains: ["aadl.com.dz"], keywords: ["aadl"] },
+      { name: "نفطال", domains: ["naftal.dz"], keywords: ["naftal"] },
+      { name: "سونلغاز", domains: ["sonelgaz.dz"], keywords: ["sonelgaz"] },
+      { name: "الضمان الاجتماعي (كناس)", domains: ["cnas.dz"], keywords: ["cnas"] },
+      { name: "اتصالات الجزائر", domains: ["algerietelecom.dz"], keywords: ["algerietelecom"] },
+      { name: "موبيليس", domains: ["mobilis.dz"], keywords: ["mobilis"] },
+      { name: "جازي", domains: ["djezzy.dz"], keywords: ["djezzy"] }
+    ],
     stages: [
       { id: "hook", label: "الطُّعم" }, { id: "shift", label: "نقل المحادثة/بناء الثقة" },
       { id: "pressure", label: "الضغط" }, { id: "pay", label: "الدفع (CCP/بريدي موب)" }, { id: "theft", label: "سرقة البيانات" }
@@ -66,6 +77,7 @@ globalThis.DZ_PROFILE = (function () {
       T("secrecy", "طلب السرية", "pressure", 15, ["لا تخبر","سريه تامه","لا تشارك","بيني وبينك"]),
       T("deposit_demand", "طلب إيداع/شحن لفتح المهام (مرحلة الاستنزاف)", "pay", 30, ["شحن الحساب","شحن حسابك","اعاده شحن","ايداع لفتح","ايداع لتفعيل","ايداع اضافي","رصيد سالب","مهام مدمجه","فتح المهام","ترقيه الحساب","recharge","deposit to unlock"]),
       T("withdraw_block", "حجز السحب برسوم/ضريبة", "pay", 30, ["رسوم السحب","ضريبه السحب","رسوم الضمان","تجميد الرصيد","لا يمكنك السحب","رسوم التحقق","رسوم فتح السحب","ضريبه الارباح"]),
+      T("apk_update", "ملف APK أو «تحديث» مزيف للتطبيق", "theft", 35, ["ملف apk","تنزيل apk","تحميل apk","apk","تحديث بريدي موب","تحديث تطبيق بريدي موب","تحميل التحديث"]),
       T("advance_fee", "دفع مسبق/رسوم", "pay", 25, ["عربون","رسوم ملف","رسوم تسجيل","رسوم التوصيل","رسوم الشحن","دفعه اولى","رسوم الحجز","مصاريف الشحن","رسوم التفعيل","تامين"]),
       T("credential_phishing", "سرقة رموز/بيانات الحساب", "theft", 35, ["رمز التاكيد","otp","كلمه السر","كلمه المرور","الرقم السري","تجميد الحساب","تحديث التطبيق","رابط التحقق","تاكيد الهويه","صوره بطاقه التعريف","تفعيل الحساب","تحديث بياناتك"])
     ],

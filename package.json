@@ -1,6 +1,6 @@
 {
   "name": "dz-scam-osint-mobile",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "private": true,
   "scripts": {
     "test": "node test/parity.test.js && node test/assess.test.js && node test/url.test.js && node test/script.test.js",

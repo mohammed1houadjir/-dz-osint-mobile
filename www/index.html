@@ -24,7 +24,7 @@ textarea{min-height:110px}
 .btn{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:11px 16px;font:inherit;margin:4px 0 4px 6px}
 .btn.sec{background:none;color:var(--pri);border:1px solid var(--pri)}
 .tag{display:inline-block;border-radius:6px;padding:2px 8px;font-weight:700;font-size:14px}
-.مرتفع{background:var(--hi)}.متوسط{background:var(--md)}.منخفض{background:var(--lo)}.مرجعي{background:var(--rf)}
+.مرتفع{background:var(--hi)}.متوسط{background:var(--md)}.منخفض{background:var(--lo)}.مرجعي{background:var(--rf)}.رسمي{background:var(--rf)}.fbrow button{padding:6px 10px;font-size:13px}
 .mut{color:var(--mut);font-size:13px}.ltr{direction:ltr;unicode-bidi:embed;display:inline-block;word-break:break-all}
 .flag{color:#b45309;font-size:13px}.chip{display:inline-block;background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:1px 8px;margin:2px 2px 0 0;font-size:12px}.عالٍ{background:var(--hi)}.ضعيف{background:var(--lo)}
 a{color:var(--pri);word-break:break-all}ul{margin:6px 0;padding-inline-start:20px}
@@ -79,6 +79,24 @@ footer{padding:12px;font-size:12px;color:var(--mut);text-align:center}
   <div id="a-exc"></div>
   
 </section>
+<section id="t-report" class="hide">
+  <div class="card">
+    <b>بلّغ الآن</b>
+    <p class="mut">قبل أي بلاغ: احتفظ بلقطات الشاشة والروابط ولا تحذف المحادثة. لا تدفع ولا تحوّل أي مبلغ.</p>
+    <ul>
+      <li><b>الدرك الوطني:</b> الشكوى المسبقة والتبليغ عن بعد <span class="ltr">ppgn.mdn.dz</span> · الرقم الأخضر <span class="ltr">1055</span></li>
+      <li><b>الأمن الوطني:</b> الرقم <span class="ltr">17</span> للطوارئ؛ و<span class="ltr">1548</span> («ألو الشرطة») بحسب دليل جزائري غير رسمي</li>
+      <li><b>بريد الجزائر</b> (إن دفعتَ أو شاركتَ رمز التأكيد): توجّه فوراً إلى أقرب مكتب لتجميد الحساب وأوقف بريدي موب</li>
+      <li><b>إنستغرام:</b> ⋯ على الإعلان ← «الإبلاغ عن الإعلان» ← احتيال</li>
+      <li><b>واتساب:</b> افتح المحادثة ← ⋮ ← المزيد ← إبلاغ</li>
+      <li><b>موقع/نطاق:</b> <span class="ltr">safebrowsing.google.com/safebrowsing/report_phish/</span></li>
+      <li><b>محفظة USDT:</b> <span class="ltr">chainabuse.com</span></li>
+    </ul>
+    <p class="mut">الأرقام والمواقع من بيانات الدرك المنشورة وأدلة عامة؛ تحقق منها قبل الاعتماد. «طريقي» صفحة فيسبوك للطرق وليست قناة بلاغ.</p>
+    <button class="btn" id="r-make">تقرير قابل للطباعة من السجل</button>
+    <div id="r-msg" class="mut"></div>
+  </div>
+</section>
 <section id="t-log" class="hide">
   <div class="card">
     <b>السجل (<span id="l-n">0</span>)</b>
@@ -86,6 +104,7 @@ footer{padding:12px;font-size:12px;color:var(--mut);text-align:center}
       <button class="btn" id="l-ver">تحقق من السلسلة</button>
       <button class="btn sec" id="l-cl">الشبكات</button>
       <button class="btn sec" id="l-json">JSON</button>
+      <button class="btn sec" id="l-fb">ملاحظاتي</button>
       <button class="btn sec" id="l-csv">CSV</button>
       <button class="btn sec" id="l-clear">مسح</button>
     </div>
@@ -95,7 +114,7 @@ footer{padding:12px;font-size:12px;color:var(--mut);text-align:center}
 </section>
 </main>
 <footer>تعمل كل المعالجة على جهازك. لا تُرسل أي بيانات إلى خادم سوى استعلامات البحث إلى مزوّد البحث الذي تختاره.</footer>
-<nav><button data-t="search" class="on">شامل</button><button data-t="url">رابط</button><button data-t="scan">نص/محادثة</button><button data-t="log">السجل</button></nav>
+<nav><button data-t="search" class="on">شامل</button><button data-t="url">رابط</button><button data-t="scan">نص/محادثة</button><button data-t="report">بلّغ</button><button data-t="log">السجل</button></nav>
 <script src="ruleset.js"></script>
 <script src="profile.js"></script>
 <script src="core.js"></script>
@@ -114,13 +133,20 @@ let pending=null;
 const CAT={ad_funnel:"قمع إعلاني ممول",payment_data:"بيانات دفع",behavioral:"سلوك احتيالي",impersonation:"انتحال جهة",fake_charity:"تبرعات وهمية",emigration_visa_fraud:"نصب تأشيرات/هجرة",fake_recruitment:"توظيف وهمي",influencer_endorsed:"دراسة بالخارج/مؤثرون",crypto_forex:"تداول/فوركس",marketplace_advance:"عربون سلع",fake_rental:"كراء وهمي",academic_fraud:"احتيال أكاديمي",general_suspicious:"مشتبه عام"};
 const QUERIES=DZ_PROFILE.queries;
 const sleep=(ms)=>new Promise((r)=>setTimeout(r,ms)), GAP=()=>window.DZ_GAP??1100;
+document.addEventListener("click",(e)=>{
+  const t=e.target;if(!t.dataset||t.dataset.fb===undefined)return;
+  const u=t.dataset.u,r=SEEN.get(u),f=fbAll();
+  f[u]={v:+t.dataset.fb,t:Date.now(),level:r&&r.assessment?r.assessment.level:"",tactics:r&&r.assessment?r.assessment.tactics.map((x)=>x.id):[],host:(()=>{try{return new URL(u).hostname}catch(x){return ""}})()};
+  store.set(FBK,JSON.stringify(f));
+  t.parentNode.querySelectorAll("button").forEach((b)=>b.disabled=true);t.textContent="سُجّلت ✓";
+});
 document.addEventListener("click",async(e)=>{const u=e.target.dataset&&e.target.dataset.copy;if(!u)return;
   try{await navigator.clipboard.writeText(u);e.target.textContent="تم النسخ ✓"}catch(x){prompt("انسخ الرابط:",u)}});
 
 /* التبويبات */
 document.querySelectorAll("nav button").forEach((b)=>b.onclick=()=>{
   document.querySelectorAll("nav button").forEach((x)=>x.classList.toggle("on",x===b));
-  ["search","url","scan","log"].forEach((t)=>$("t-"+t).classList.toggle("hide",t!==b.dataset.t));
+  ["search","url","scan","report","log"].forEach((t)=>$("t-"+t).classList.toggle("hide",t!==b.dataset.t));
   if(b.dataset.t==="log")renderLog();
 });
 
@@ -131,10 +157,13 @@ function build(hit,qid,qtext,rank){
     query_id:qid,query_text:qtext,engine:hit.engine||"manual",rank:rank||0,raw_url:hit.url||"",canonical_url:hit.canonical_url,
     title:hit.title||"",snippet:hit.snippet||"",published:hit.date||null},r,{assessment:A,visibility:{status:"unprobed"},rules_hash:RS._hash,chain_version:"2.0",checked_at:new Date().toISOString()});
 }
+const FBK="dz.fb",SEEN=new Map();
+const fbAll=()=>{try{return JSON.parse(store.get(FBK)||"{}")}catch(e){return {}}};
 const CH={ccp:"CCP",baridimob:"بريدي موب",rip:"RIP بريد الجزائر"},LV={"عالٍ":"مرتفع","متوسط":"متوسط","ضعيف":"منخفض"};
 function card(r,why){
   const A=r.assessment;
   if(!A)return cardOld(r);
+  SEEN.set(r.canonical_url,r);
   const e=r.extracted||{},ents=[].concat(e.ccp_cle||[],e.phones||[],e.rip_ctx||[]),d=A.recency.days;
   const age=d==null?"التاريخ غير مؤكد (مرشَّح من المزوّد: آخر شهر)":d<1?"اليوم":"قبل "+((n)=>n===1?"يوم":n===2?"يومين":n<=10?n+" أيام":n+" يوماً")(Math.round(d));
   return `<div class="card"><span class="tag ${LV[A.level]}">${esc(A.level)} · ${A.priority}</span>
@@ -147,7 +176,7 @@ function card(r,why){
   <div class="mut">🇩🇿 ${A.algeria.signals.length?esc(A.algeria.signals.slice(0,3).join("، ")):"لا صلة واضحة بالجزائر"}</div>
   ${ents.length?`<div class="mut">كيانات: <span class="ltr">${esc(ents.join(" · "))}</span></div>`:""}
   ${why&&A.excluded.length?`<div class="flag">استُبعد: ${esc(A.excluded.join("، "))}</div>`:""}
-  ${/^https?:/.test(r.canonical_url)?`<button class="btn sec" data-copy="${esc(r.canonical_url)}">نسخ الرابط</button>`:""}</div>`;
+  ${/^https?:/.test(r.canonical_url)?`<button class="btn sec" data-copy="${esc(r.canonical_url)}">نسخ الرابط</button>`:""}<div class="fbrow">${(()=>{const f=fbAll()[r.canonical_url];return f?`<span class="mut">ملاحظتك: ${f.v===1?"👍 نصب":"👎 ليس نصباً"}</span> `:""})()}<button class="btn sec" data-fb="1" data-u="${esc(r.canonical_url)}">👍 نصب فعلاً</button><button class="btn sec" data-fb="0" data-u="${esc(r.canonical_url)}">👎 ليس نصباً</button></div></div>`;
 }
 function scriptCard(S){
   return `<div class="card"><b>تحليل السيناريو</b> <span class="tag ${S.level}">${esc(S.level)} · ${S.score}</span>
@@ -191,6 +220,16 @@ $("s-save").onclick=async()=>{
 
 /* فحص رابط إعلاني */
 let urlRec=null;
+async function rdapAge(host){
+  const d=DZ.registrable(host);
+  try{
+    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),9000);
+    const res=await fetch("https://rdap.org/domain/"+encodeURIComponent(d),{signal:ac.signal,headers:{Accept:"application/rdap+json, application/json"}});clearTimeout(tm);
+    if(!res.ok)return{err:"HTTP "+res.status};
+    const a=DZ.domainAge(await res.json());
+    return a?{age:a}:{err:"لا تاريخ تسجيل في الاستجابة"};
+  }catch(e){return{err:e.name==="AbortError"?"انتهت المهلة":e.message}}
+}
 $("u-go").onclick=async()=>{
   const raw=$("u-in").value.trim(),out=$("u-out");urlRec=null;
   if(!raw){out.innerHTML='<div class="card">الصق رابطاً.</div>';return}
@@ -206,6 +245,11 @@ $("u-go").onclick=async()=>{
   }
   const r=DZ.analyzeUrl(raw,DZ_PROFILE,html);
   if(!r.ok){out.innerHTML='<div class="card">'+esc(r.error)+'</div>';return}
+  if(!r.official){
+    out.innerHTML='<div class="card">جارٍ التحقق من عمر النطاق…</div>';
+    const ag=await rdapAge(r.host);
+    if(ag.age)DZ.applyDomainAge(r,ag.age);else note=(note?note+" — ":"")+"تعذّر معرفة عمر النطاق ("+ag.err+"). قد لا يدعم السجل RDAP، خصوصاً نطاقات .dz.";
+  }
   const hostWord=r.host.replace(/^www\./,"").split(".")[0];
   const adLib="https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=DZ&search_type=keyword_unordered&q=";
   urlRec={schema_version:"2.4.0",run_id:"m"+new Date().toISOString().replace(/\D/g,"").slice(0,14),query_id:"url",query_text:raw.slice(0,80),engine:"manual",rank:0,raw_url:raw.slice(0,2000),canonical_url:r.url,
@@ -214,6 +258,8 @@ $("u-go").onclick=async()=>{
   const ids=Object.entries(r.meta_ids);
   out.innerHTML=`<div class="card"><span class="tag ${r.level}">${esc(r.level)} · ${r.score}</span> <span class="mut">${r.structure_only?"تحليل الهيكل فقط":"الهيكل + محتوى الصفحة"}</span><br>
    <span class="ltr">${esc(r.host)}</span>
+   ${r.official?`<div class="mut">✅ نطاق رسمي معتمد: ${esc(r.official)}</div>`:""}
+   ${r.domain_age?`<div class="mut">📅 عمر النطاق: ${Math.round(r.domain_age.days)} يوماً (تسجيل ${esc(r.domain_age.date)})</div>`:""}
    <ul>${r.signals.map((x)=>`<li>${esc(x.label)} <span class="mut">(+${x.w})</span>${x.detail?`<div class="mut ltr">${esc(x.detail)}</div>`:""}</li>`).join("")||"<li>لا إشارات اشتباه في الهيكل.</li>"}</ul>
    ${note?`<div class="flag">${esc(note)}</div>`:""}
    ${r.structure_only&&r.level!=="مرتفع"?'<div class="mut">الهيكل وحده لا يكفي للجزم؛ فعّل الجلب لتحليل المحتوى. ملاحظة: بعض المواقع تعرض صفحة بريئة للزوار غير المستهدفين (تمويه).</div>':""}
@@ -296,6 +342,7 @@ $("a-go").onclick=async()=>{
   }
   $("a-go").disabled=false;$("a-stop").classList.add("hide");
   const list=[...all.values()].map((c)=>c.r),byP=(x,y)=>y.assessment.priority-x.assessment.priority;
+  const FB=fbAll();list.forEach((r)=>{const f=FB[r.canonical_url];if(f&&f.v===0&&r.assessment.ok){r.assessment.ok=false;r.assessment.excluded.unshift("صنّفتَه سابقاً: ليس نصباً")}});
   const good=list.filter((r)=>r.assessment.ok).sort(byP),bad=list.filter((r)=>!r.assessment.ok).sort(byP);
   const why={};bad.forEach((r)=>{const k=r.assessment.excluded[0];why[k]=(why[k]||0)+1});
   prog.textContent=fatal?"توقف الفحص: "+fatal:(abort?"أُوقف يدوياً. ":"اكتمل. ")+done+"/"+total+" طلب"+(failed?` — فشل ${failed} (آخر خطأ: ${lastErr})`:"")+".";
@@ -317,6 +364,28 @@ $("a-go").onclick=async()=>{
   if(fresh.length)await save(fresh);
 };
 
+/* تقرير قابل للطباعة */
+const defang=(u)=>String(u||"").replace(/^http/i,"hxxp").replace(/\./g,"[.]");
+function reportHTML(recs){
+  const d=new Date().toISOString().slice(0,10);
+  const ents=[...new Set(recs.flatMap((r)=>{const e=r.extracted||{};return[].concat(e.ccp_cle||[],e.phones||[],e.rip_ctx||[])}))];
+  const rows=recs.map((r,i)=>{const A=r.assessment;return `<tr><td>${i+1}</td><td>${esc(A?A.level+" "+A.priority:r.suspicion_level+" "+r.score)}</td><td dir="ltr">${esc(defang(r.canonical_url))}</td><td>${esc((r.title||"").slice(0,90))}</td><td>${esc(A?A.tactics.map((t)=>t.label).join("، "):(r.reasons||[]).slice(0,3).join("، "))}</td></tr>`}).join("");
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير أمني أولي</title>
+<style>@page{size:A4;margin:16mm}body{font:14px/1.6 Arial,Tahoma,sans-serif;color:#14181b}h1{color:#0f3d3e;border-bottom:3px solid #0f3d3e;padding-bottom:6px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:5px;vertical-align:top;font-size:12px}th{background:#0f3d3e;color:#fff}.m{color:#5d6870;font-size:12px}</style></head><body>
+<h1>تقرير أمني أولي — روابط ومحتوى احتيالي مشتبه</h1>
+<p class="m">تاريخ الإعداد: ${d} · أُعدّ آلياً بتطبيق «راصد النصب DZ» · مؤشرات اشتباه تستدعي التحقق، وليست أدلة جنائية. الروابط مكتوبة بصيغة معطّلة (hxxp و[.]).</p>
+<h3>المواد المرصودة (${recs.length})</h3><table><tr><th>#</th><th>التقدير</th><th>الرابط</th><th>العنوان</th><th>أساليب النصب المرصودة</th></tr>${rows||'<tr><td colspan="5">لا مواد</td></tr>'}</table>
+<h3>حسابات وأرقام مرتبطة (CCP / RIP / هاتف)</h3><p dir="ltr">${esc(ents.join(" · ")||"—")}</p>
+<h3>الجهات المقترحة للتبليغ</h3><p>الدرك الوطني (ppgn.mdn.dz، 1055) · الأمن الوطني (17) · بريد الجزائر (لتجميد أي حساب استلام) · Meta وواتساب · Google Safe Browsing.</p>
+<h3>بيانات المبلّغ</h3><p>الاسم: ........................ الصفة: ........................ الهاتف: ........................ التوقيع: ........................</p>
+<p class="m">للطباعة: افتح هذا الملف في المتصفح ثم اختر طباعة ← حفظ بصيغة PDF.</p></body></html>`;
+}
+$("r-make").onclick=()=>{
+  const recs=loadChain().slice().sort((a,b)=>(b.assessment?b.assessment.priority:b.score)-(a.assessment?a.assessment.priority:a.score)).slice(0,30);
+  if(urlRec)recs.unshift(urlRec);
+  if(!recs.length){$("r-msg").textContent="السجل فارغ: احفظ نتائج أولاً.";return}
+  out("dz-report.html","text/html",reportHTML(recs));$("r-msg").textContent="أُنشئ التقرير من "+recs.length+" مادة.";
+};
 /* السجل */
 function renderLog(){
   const c=loadChain();$("l-n").textContent=c.length;
@@ -334,6 +403,7 @@ async function out(name,mime,text){
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}catch(e){if(e.name==="AbortError")return}
   const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();
 }
+$("l-fb").onclick=()=>{const f=fbAll(),n=Object.values(f);$("l-msg").textContent="ملاحظاتك: "+n.filter((x)=>x.v===1).length+" نصب · "+n.filter((x)=>x.v===0).length+" ليس نصباً";out("dz-feedback.json","application/json",JSON.stringify(f,null,2))};
 $("l-json").onclick=()=>out("dz-osint.json","application/json",JSON.stringify(loadChain(),null,2));
 $("l-csv").onclick=()=>out("dz-osint.csv","text/csv",DZ.toCSV(loadChain()));
 $("l-clear").onclick=()=>{if(confirm("سيُحذف السجل من هذا الجهاز نهائياً. هل صدّرته؟")){store.set(LS,"[]");renderLog()}};

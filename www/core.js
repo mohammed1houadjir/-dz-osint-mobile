@@ -267,6 +267,11 @@
     if (brand && !P.brand_official.test(host)) add("brand_in_host", "نطاق يحوي اسم علامة عالمية («" + brand + "») وليس نطاقها الرسمي", 20, host);
     if (/\/index\/(login|user|register|reg)\b/i.test(u.pathname)) add("kit_path", "مسار تسجيل دخول نمطي يشبه قوالب منصات جاهزة", 10, u.pathname);
     for (const k of ["code", "invite", "invitecode", "ref", "referral", "agent"]) if (/^[a-z0-9]{2,12}$/i.test(g(k)) && !paid) { add("invite_code", "رمز دعوة/وكيل في الرابط (يُنسب التسجيل لمُجنِّد)", 10, k + "=" + g(k)); break; }
+    const offHit = P.official.find((o) => o.domains.some((d) => host === d || host.endsWith("." + d)));
+    if (!offHit) {
+      for (const o of P.official) { if (o.keywords.some((k) => kwInTokens(k, toks))) { add("dz_brand_lookalike", "يحاكي اسم جهة جزائرية (" + o.name + ") وليس نطاقها الرسمي", 30, host); break; } }
+    }
+    if (/\.apk$/i.test(u.pathname)) add("apk_link", "رابط تنزيل ملف APK مباشر (التطبيقات الرسمية لا تُثبَّت إلا من المتجر)", 35, u.pathname);
     const ids = {};
     for (const [k, lab] of [["utm_campaign", "الحملة"], ["utm_id", "الحملة (utm_id)"], ["utm_term", "المجموعة الإعلانية"], ["utm_content", "الإعلان"]]) { const v = g(k); if (/^\d{15,19}$/.test(v)) ids[lab] = v; }
     // محتوى الصفحة (اختياري)
@@ -300,9 +305,35 @@
       if (inc) add("income_range", "وعد بدخل يومي/محدد بلا مؤهل: " + inc[1] + " - " + inc[2] + " " + inc[3], 20);
       page = { chars: text.length, lang, arabic_ratio: +ratio.toFixed(3), direct, via };
     }
-    const score = sig.reduce((x, y) => x + y.w, 0);
-    const level = score >= 60 ? "مرتفع" : score >= 35 ? "متوسط" : "منخفض";
-    return { ok: true, url: u.origin + u.pathname, host, score, level, signals: sig, meta_ids: ids, page, structure_only: !html };
+    const res = { ok: true, url: u.origin + u.pathname, host, score: 0, level: "منخفض", signals: sig, meta_ids: ids, page, structure_only: !html, official: offHit ? offHit.name : "" };
+    return finishUrl(res);
+  }
+  function finishUrl(r) {
+    r.score = r.signals.reduce((x, y) => x + y.w, 0);
+    r.level = r.official ? "رسمي" : r.score >= 60 ? "مرتفع" : r.score >= 35 ? "متوسط" : "منخفض";
+    return r;
+  }
+  /* ---------- عمر النطاق (RDAP) ---------- */
+  const SLD2 = ["com.dz", "org.dz", "net.dz", "gov.dz", "edu.dz", "art.dz", "pol.dz", "asso.dz", "co.uk", "org.uk", "com.au", "co.za", "com.br", "co.in", "com.tr", "com.eg", "com.sa", "com.ma", "co.ma"];
+  function registrable(host) {
+    const p = String(host || "").toLowerCase().split(".");
+    if (p.length <= 2) return p.join(".");
+    return SLD2.includes(p.slice(-2).join(".")) ? p.slice(-3).join(".") : p.slice(-2).join(".");
+  }
+  function domainAge(rdap, now) {
+    now = now == null ? Date.now() : now;
+    const ev = (rdap && rdap.events) || [], reg = ev.find((e) => /^registration$/i.test(e.eventAction || ""));
+    if (!reg || !reg.eventDate) return null;
+    const ts = Date.parse(reg.eventDate);
+    return isNaN(ts) ? null : { days: Math.max(0, (now - ts) / 864e5), date: String(reg.eventDate).slice(0, 10) };
+  }
+  function applyDomainAge(r, age) {
+    if (!r || !r.ok || !age || r.official) return r;
+    r.domain_age = age;
+    const d = Math.round(age.days);
+    if (age.days < 30) r.signals.push({ id: "new_domain", label: "نطاق مسجَّل قبل " + d + " يوماً فقط (أقل من 30)", w: 25, detail: "تاريخ التسجيل " + age.date });
+    else if (age.days < 90) r.signals.push({ id: "young_domain", label: "نطاق حديث: مسجَّل قبل " + d + " يوماً", w: 12, detail: "تاريخ التسجيل " + age.date });
+    return finishUrl(r);
   }
 
 
@@ -330,6 +361,8 @@
     if (has("easy_money_task") && (has("task_platform") || has("welcome_bonus") || has("no_commitment")))
       known.push("نصب «المهام/العمولات»: طُعم ربح سهل ← حساب على منصة وهمية ← مكافأة صغيرة لبناء الثقة ← مطالبات بإيداع لفتح المهام أو سحب الأرباح");
     if (links.some((l) => l.signals.some((s) => s.id === "brand_in_host"))) known.push("انتحال اسم علامة تجارية عالمية في الرابط");
+    if (has("apk_update") || links.some((l) => l.signals.some((s) => s.id === "apk_link" || s.id === "dz_brand_lookalike")))
+      known.push("تصيّد «تحديث التطبيق»: رابط أو ملف APK يدّعي أنه من بريد الجزائر/بريدي موب. التحديث الرسمي من المتجر فقط، ولا تُدخل رمز التأكيد.");
     const foreign = phones.filter((p) => !p.dz);
     const sc = Math.min(80, tactics.reduce((x, y) => x + y.w, 0)) + (foreign.length ? 15 : 0) + (gulf.length >= 2 ? 10 : 0) + Math.round(Math.max(0, ...links.map((l) => l.score)) / 2);
     const level = sc >= 60 ? "مرتفع" : sc >= 35 ? "متوسط" : "منخفض";
@@ -419,6 +452,6 @@
     return "\ufeff" + f.join(",") + "\r\n" + rows.join("\r\n");
   }
 
-  const api = { extractWallets, analyzeScript, analyzeUrl, ageDays, assess, normalize, containsRoot, extract, canonicalize, analyze, kwInTokens, canonJSON, sha256, chainHash, appendToChain, verifyChain, buildClusters, toCSV, GENESIS };
+  const api = { registrable, domainAge, applyDomainAge, extractWallets, analyzeScript, analyzeUrl, ageDays, assess, normalize, containsRoot, extract, canonicalize, analyze, kwInTokens, canonJSON, sha256, chainHash, appendToChain, verifyChain, buildClusters, toCSV, GENESIS };
   if (typeof module !== "undefined") module.exports = api; else root.DZ = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
